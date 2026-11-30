@@ -1,4 +1,4 @@
-cns @ git+https://github.com/wking53214/CNS.git@v4.3.0
+cns @ git+https://github.com/wking53214/CNS.git@v4.4.0
 
 [crypto]
 cryptography>=42
