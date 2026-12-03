@@ -578,7 +578,7 @@ An independent implementer is likely to hit these. They are listed so the result
 
 - **The digest's full definition is in another repository.** UAI-1.md section 1 has a short table. The complete
   rules for implementers are CNS's
-  [contracts/DIGEST.md](https://github.com/wking53214/CNS/blob/v4.0.0/contracts/DIGEST.md), which is not in the kit.
+  [contracts/DIGEST.md](https://github.com/wking53214/CNS/blob/v4.4.0/contracts/DIGEST.md), which is not in the kit.
   The section 1 table does not say that the rendering is encoded as UTF-8 before hashing; the vectors settle it.
 - **Two defects in one text.** The refusal code is fixed only when a text has one defect. For two, either
   `malformed` or `profile` conforms, and the two shipped implementations differ.
