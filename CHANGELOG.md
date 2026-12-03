@@ -8,6 +8,9 @@ Fixed
 - A compromised key could sign its own revoke or rotate dated far in the future before the authority's real revoke arrived, and the key stayed trusted until that date (Python and Node receivers). The earliest effective time any valid statement gives now wins, in either arrival order.
 
 Added
+- `docs/interop/UAI-2.md`, revision 1: the first written specification of the provider-neutral interface (request,
+  response, portable text profile, failure categories, the `uai.provenance.v1` record, transport and key rules).
+  Written from the code; its Annex B lists eight places where the reference differs or is weak. No code changed.
 - `uai.connect` and `uai.from_env`: one way in, six provider routes (GitHub Models, a seventh, was retired by GitHub on 2026-07-30).
 - `cns_interop.providers`: Groq and Cloudflare Workers AI clients beside Anthropic, Gemini, OpenAI and Copilot.
 - The `provider-call` evidence kind: a pass can carry the decider's signed record of the provider call.

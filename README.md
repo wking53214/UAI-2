@@ -81,7 +81,7 @@ Both live in this one repository.
 |---|---|---|
 | What it is | the signed decision protocol; wire version `uai/1` | the name of this repository, and of the provider-neutral model interface in it (package `uai`, first written as modules named `uai2_*`) |
 | What it establishes | an envelope format, identity by public key, trust chosen by the receiver, a request and decision exchange with selective disclosure, replay refusal, stable refusal codes | one typed request and response for several providers; uniform failure categories; a record of each provider call; the path from a model's answer to a signed UAI-1 decision |
-| Specification | [docs/interop/UAI-1.md](docs/interop/UAI-1.md) | none written; described in [README_ENGINEERING.md](README_ENGINEERING.md) |
+| Specification | [docs/interop/UAI-1.md](docs/interop/UAI-1.md) | [docs/interop/UAI-2.md](docs/interop/UAI-2.md), revision 1, written from the code; not yet reviewed or tested against a second implementation |
 | Implementations | two, Python (`cns_interop/`) and Node (`interop/node/`), separately written by the same project | one, Python (`uai/`, `cns_interop/providers.py`) |
 | Conformance suite | 72 cases, covering how a receiver reads and checks a message | none |
 | History | developed in the CNS repository, moved here unchanged on 2026-11-11 ([IMPORTED_FROM_CNS.md](IMPORTED_FROM_CNS.md)) | begun here on 2026-11-06 |
@@ -184,9 +184,9 @@ open item, and an honest answer may be "a particular combination, and a rule abo
   evidence when both come from the same source.
 - **The conformance suite is narrow.** It covers how a receiver reads and checks one message. It does not cover the
   exchange, disclosure, grants, or ledger behaviour under failure.
-- **The provider interface is narrow and unspecified.** One user message, no system instruction, a fixed output
-  limit, text only. No streaming, tools or conversation. There is no written specification and no second
-  implementation of it.
+- **The provider interface is narrow.** One user message, no system instruction, a fixed output limit, text only.
+  No streaming, tools or conversation. Its specification ([docs/interop/UAI-2.md](docs/interop/UAI-2.md)) was
+  written from the one implementation; there is no conformance suite and no second implementation of it.
 - **Two of six routes have never been run live, and the front door never has.** The live runs called the provider
   clients directly. The single entry point, the typed interface and the signed record of a provider call have been
   exercised only against stand-ins.
@@ -283,7 +283,8 @@ Where things are:
 | Provider clients (the only module that contacts a provider) | `cns_interop/providers.py` |
 | UAI-1, Python | `cns_interop/` |
 | UAI-1, Node | `interop/node/` |
-| Specification | `docs/interop/UAI-1.md` |
+| Specification, UAI-1 | `docs/interop/UAI-1.md` |
+| Specification, provider-neutral interface | `docs/interop/UAI-2.md` |
 | Schema, error registry, conformance suite, runner, kit builder | `contracts/uai1/` |
 | Tests | `cns_interop/tests/`, `tests/` |
 | Recorded runs | `evidence/` |
