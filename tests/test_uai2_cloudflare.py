@@ -99,7 +99,7 @@ class CloudflareAdapterTests(unittest.TestCase):
         provider = PortableTextProvider(
             adapter, "cloudflare-workers-ai", MODEL
         )
-        result = provider.generate(self.request())
+        result, record = provider.generate_traced(self.request())
 
         self.assertIsInstance(result, ModelResponse)
         self.assertEqual(result.content, "stub Cloudflare answer")
@@ -135,14 +135,14 @@ class CloudflareAdapterTests(unittest.TestCase):
             "stub-cloudflare-secret", captured["raw"].decode()
         )
 
-        evidence = adapter.last_evidence
-        self.assertEqual(evidence.outcome, "success")
-        self.assertEqual(evidence.provider, "cloudflare-workers-ai")
-        self.assertEqual(len(evidence.request_sha256), 64)
-        self.assertEqual(len(evidence.response_sha256), 64)
-        self.assertGreaterEqual(evidence.latency_ms, 0)
-        self.assertEqual(evidence.request_id, "stub-ray-id")
-        self.assertNotIn("stub-cloudflare-secret", repr(evidence))
+        stage = record["stages"]["adapter_invocation"]
+        self.assertEqual(stage["outcome"], "success")
+        self.assertEqual(stage["provider"], "cloudflare-workers-ai")
+        self.assertEqual(len(stage["wire_request_sha256"]), 64)
+        self.assertEqual(len(stage["raw_response"]["sha256"]), 64)
+        self.assertGreaterEqual(stage["latency_ms"], 0)
+        self.assertEqual(stage["native_request_id"], "stub-ray-id")
+        self.assertNotIn("stub-cloudflare-secret", repr(stage))
 
     def test_http_401_is_sanitized(self):
         CloudflareStubHandler.status = 401
@@ -150,8 +150,8 @@ class CloudflareAdapterTests(unittest.TestCase):
         with self.assertRaises(ProviderExecutionError) as caught:
             adapter("hello", 512)
         self.assertEqual(caught.exception.category, "authentication")
-        self.assertEqual(adapter.last_evidence.http_status, 401)
-        self.assertEqual(adapter.last_evidence.outcome, "failure")
+        self.assertEqual(caught.exception.adapter_evidence.http_status, 401)
+        self.assertEqual(caught.exception.adapter_evidence.outcome, "failure")
         self.assertNotIn("stub-cloudflare-secret", str(caught.exception))
 
     def test_http_403_is_sanitized(self):
@@ -160,7 +160,7 @@ class CloudflareAdapterTests(unittest.TestCase):
         with self.assertRaises(ProviderExecutionError) as caught:
             adapter("hello", 512)
         self.assertEqual(caught.exception.category, "permission")
-        self.assertEqual(adapter.last_evidence.http_status, 403)
+        self.assertEqual(caught.exception.adapter_evidence.http_status, 403)
 
     def test_http_429_is_sanitized(self):
         CloudflareStubHandler.status = 429
@@ -168,7 +168,7 @@ class CloudflareAdapterTests(unittest.TestCase):
         with self.assertRaises(ProviderExecutionError) as caught:
             adapter("hello", 512)
         self.assertEqual(caught.exception.category, "rate_limit")
-        self.assertEqual(adapter.last_evidence.http_status, 429)
+        self.assertEqual(caught.exception.adapter_evidence.http_status, 429)
 
     def test_malformed_json_is_rejected_and_hashed(self):
         CloudflareStubHandler.raw_body = b"{not-json"
@@ -176,9 +176,9 @@ class CloudflareAdapterTests(unittest.TestCase):
         with self.assertRaises(ProviderExecutionError) as caught:
             adapter("hello", 512)
         self.assertEqual(caught.exception.category, "invalid_response")
-        self.assertEqual(adapter.last_evidence.outcome, "failure")
+        self.assertEqual(caught.exception.adapter_evidence.outcome, "failure")
         self.assertEqual(
-            len(adapter.last_evidence.response_sha256), 64
+            len(caught.exception.adapter_evidence.response_sha256), 64
         )
 
     def test_missing_response_text_is_rejected(self):
@@ -214,7 +214,7 @@ class CloudflareAdapterTests(unittest.TestCase):
         self.assertEqual(
             caught.exception.category, "response_too_large"
         )
-        self.assertEqual(adapter.last_evidence.outcome, "failure")
+        self.assertEqual(caught.exception.adapter_evidence.outcome, "failure")
 
     def test_invalid_prompt_is_rejected(self):
         adapter = self.adapter()
