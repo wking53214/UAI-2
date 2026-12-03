@@ -51,8 +51,6 @@ class CloudflareAdapter:
         self._model = model.strip()
         self._base_url = base_url.rstrip("/")
         self._timeout_s = timeout_s
-        self.last_evidence = None
-        self._response_hash = None
 
     def __call__(self, prompt, max_output_tokens):
         if not isinstance(prompt, str) or not prompt:
@@ -77,18 +75,17 @@ class CloudflareAdapter:
         ).encode()
         request_hash = hashlib.sha256(encoded).hexdigest()
         started = time.perf_counter()
-        self.last_evidence = None
-        self._response_hash = None
+        captured = {"response_sha256": None}
 
         try:
-            return self._execute(encoded, request_hash)
+            return self._execute(encoded, request_hash, captured)
         except ProviderExecutionError as exc:
-            self.last_evidence = CloudflareExecutionEvidence(
+            exc.adapter_evidence = CloudflareExecutionEvidence(
                 "cloudflare-workers-ai",
                 self._model,
                 None,
                 request_hash,
-                self._response_hash,
+                captured["response_sha256"],
                 int((time.perf_counter() - started) * 1000),
                 "ERROR",
                 None,
@@ -98,7 +95,7 @@ class CloudflareAdapter:
             )
             raise
 
-    def _execute(self, encoded, request_hash):
+    def _execute(self, encoded, request_hash, captured):
         url = (
             f"{self._base_url}/accounts/{self._account_id}"
             f"/ai/run/{self._model}"
@@ -152,7 +149,7 @@ class CloudflareAdapter:
                 "http_error", f"Cloudflare HTTP status {status}"
             )
 
-        self._response_hash = hashlib.sha256(raw).hexdigest()
+        captured["response_sha256"] = hashlib.sha256(raw).hexdigest()
         try:
             data = json.loads(raw)
         except (UnicodeDecodeError, json.JSONDecodeError):
@@ -178,18 +175,19 @@ class CloudflareAdapter:
             )
 
         latency = int((time.perf_counter() - started) * 1000)
-        self.last_evidence = CloudflareExecutionEvidence(
+        evidence = CloudflareExecutionEvidence(
             "cloudflare-workers-ai",
             self._model,
             None,
             request_hash,
-            self._response_hash,
+            captured["response_sha256"],
             latency,
             "UNKNOWN",
             request_id if isinstance(request_id, str) else None,
         )
 
         return ProviderResult(
+            adapter_evidence=evidence,
             content=content,
             provider="cloudflare-workers-ai",
             model=self._model,

@@ -96,7 +96,7 @@ class GroqAdapterTests(unittest.TestCase):
     def test_wire_contract_and_normalization(self):
         adapter = self.adapter()
         provider = PortableTextProvider(adapter, "groq", MODEL)
-        result = provider.generate(self.request())
+        result, record = provider.generate_traced(self.request())
 
         self.assertIsInstance(result, ModelResponse)
         self.assertEqual(result.content, "stub Groq answer")
@@ -125,13 +125,13 @@ class GroqAdapterTests(unittest.TestCase):
         )
         self.assertNotIn("stub-groq-secret", captured["raw"].decode())
 
-        evidence = adapter.last_evidence
-        self.assertEqual(evidence.outcome, "success")
-        self.assertEqual(len(evidence.request_sha256), 64)
-        self.assertEqual(len(evidence.response_sha256), 64)
-        self.assertIsNotNone(evidence.model_reported)
-        self.assertGreaterEqual(evidence.latency_ms, 0)
-        self.assertNotIn("stub-groq-secret", repr(evidence))
+        stage = record["stages"]["adapter_invocation"]
+        self.assertEqual(stage["outcome"], "success")
+        self.assertEqual(len(stage["wire_request_sha256"]), 64)
+        self.assertEqual(len(stage["raw_response"]["sha256"]), 64)
+        self.assertIsNotNone(stage["model_reported"])
+        self.assertGreaterEqual(stage["latency_ms"], 0)
+        self.assertNotIn("stub-groq-secret", repr(stage))
 
     def test_length_finish_reason_maps_to_max_tokens(self):
         GroqStubHandler.payload["choices"][0]["finish_reason"] = "length"
@@ -161,8 +161,8 @@ class GroqAdapterTests(unittest.TestCase):
             adapter("hello", 512)
         self.assertEqual(caught.exception.category, "authentication")
         self.assertNotIn("private authentication detail", str(caught.exception))
-        self.assertEqual(adapter.last_evidence.http_status, 401)
-        self.assertEqual(adapter.last_evidence.outcome, "failure")
+        self.assertEqual(caught.exception.adapter_evidence.http_status, 401)
+        self.assertEqual(caught.exception.adapter_evidence.outcome, "failure")
 
     def test_http_429_is_sanitized(self):
         GroqStubHandler.status = 429
@@ -174,7 +174,7 @@ class GroqAdapterTests(unittest.TestCase):
             adapter("hello", 512)
         self.assertEqual(caught.exception.category, "rate_limit")
         self.assertNotIn("private rate limit detail", str(caught.exception))
-        self.assertEqual(adapter.last_evidence.http_status, 429)
+        self.assertEqual(caught.exception.adapter_evidence.http_status, 429)
 
     def test_malformed_json_is_rejected_and_hashed(self):
         GroqStubHandler.raw_body = b"{not-json"
@@ -182,8 +182,8 @@ class GroqAdapterTests(unittest.TestCase):
         with self.assertRaises(ProviderExecutionError) as caught:
             adapter("hello", 512)
         self.assertEqual(caught.exception.category, "invalid_response")
-        self.assertEqual(adapter.last_evidence.outcome, "failure")
-        self.assertEqual(len(adapter.last_evidence.response_sha256), 64)
+        self.assertEqual(caught.exception.adapter_evidence.outcome, "failure")
+        self.assertEqual(len(caught.exception.adapter_evidence.response_sha256), 64)
 
     def test_oversized_response_is_rejected(self):
         GroqStubHandler.raw_body = b"x" * 2_000_001
@@ -191,7 +191,7 @@ class GroqAdapterTests(unittest.TestCase):
         with self.assertRaises(ProviderExecutionError) as caught:
             adapter("hello", 512)
         self.assertEqual(caught.exception.category, "response_too_large")
-        self.assertEqual(adapter.last_evidence.outcome, "failure")
+        self.assertEqual(caught.exception.adapter_evidence.outcome, "failure")
 
 
 if __name__ == "__main__":

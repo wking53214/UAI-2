@@ -42,8 +42,6 @@ class GroqAdapter:
         self._model = model
         self._base_url = base_url.rstrip("/")
         self._timeout_s = timeout_s
-        self.last_evidence = None
-        self._response_hash = None
 
     def __call__(self, prompt, max_output_tokens):
         body = {
@@ -56,22 +54,21 @@ class GroqAdapter:
         ).encode()
         request_hash = hashlib.sha256(encoded).hexdigest()
         started = time.perf_counter()
-        self.last_evidence = None
-        self._response_hash = None
+        captured = {"response_sha256": None}
 
         try:
-            return self._execute(encoded, request_hash)
+            return self._execute(encoded, request_hash, captured)
         except ProviderExecutionError as exc:
-            self.last_evidence = GroqExecutionEvidence(
+            exc.adapter_evidence = GroqExecutionEvidence(
                 "groq", self._model, None, request_hash,
-                self._response_hash,
+                captured["response_sha256"],
                 int((time.perf_counter() - started) * 1000),
                 "ERROR", None, "failure", exc.category,
                 getattr(exc, "http_status", None),
             )
             raise
 
-    def _execute(self, encoded, request_hash):
+    def _execute(self, encoded, request_hash, captured):
         req = urllib.request.Request(
             f"{self._base_url}/chat/completions",
             data=encoded,
@@ -120,7 +117,7 @@ class GroqAdapter:
                 "http_error", f"Groq HTTP status {status}"
             )
 
-        self._response_hash = hashlib.sha256(raw).hexdigest()
+        captured["response_sha256"] = hashlib.sha256(raw).hexdigest()
         try:
             data = json.loads(raw)
         except (UnicodeDecodeError, json.JSONDecodeError):
@@ -181,15 +178,16 @@ class GroqAdapter:
 
         reported_model = data.get("model")
         request_id = data.get("id")
-        self.last_evidence = GroqExecutionEvidence(
+        evidence = GroqExecutionEvidence(
             "groq", self._model,
             reported_model if isinstance(reported_model, str) else None,
-            request_hash, self._response_hash,
+            request_hash, captured["response_sha256"],
             int((time.perf_counter() - started) * 1000), finish,
             request_id if isinstance(request_id, str) else None,
         )
 
         return ProviderResult(
+            adapter_evidence=evidence,
             content=content,
             provider="groq",
             model=self._model,
