@@ -39,6 +39,8 @@ jobs:
         run: python contracts/uai1/run_conformance.py --cmd "python interop/conformance/reference_adapter.py"
       - name: Conformance, Node
         run: python contracts/uai1/run_conformance.py --cmd "node interop/node/conformance_adapter.mjs"
+      - name: Conformance, UAI-2 provider interface, Python reference
+        run: python contracts/uai2/run_conformance.py --cmd "python interop/conformance/uai2_reference_adapter.py"
       - name: Lint (ruff, rules named in pyproject.toml, version pinned in the dev extra)
         run: python -m ruff check .
       - name: Type check

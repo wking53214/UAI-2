@@ -82,11 +82,14 @@ def test_files_the_guide_names_are_in_the_kit_or_named_as_left_out():
 
 
 def test_no_prose_states_a_case_count_other_than_the_suites():
+    # README.md describes both suites: UAI-1's and the provider interface's (contracts/uai2). A number it states must be
+    # the size of one of them; the implementers' guide is about UAI-1 only.
     n = len(SUITE["cases"])
-    for rel in ("README.md", "docs/interop/implementers/README.md"):
+    n2 = len(json.loads((ROOT / "contracts/uai2/conformance-suite.json").read_text(encoding="utf-8"))["cases"])
+    for rel, allowed in (("README.md", {n, n2}), ("docs/interop/implementers/README.md", {n})):
         text = (ROOT / rel).read_text(encoding="utf-8")
         counts = {int(x) for x in re.findall(r"\b(\d+)[- ]cases?\b", text)}
-        assert counts <= {n}, f"{rel} states case counts {sorted(counts)}, the suite has {n}"
+        assert counts <= allowed, f"{rel} states case counts {sorted(counts)}, the suites have {sorted(allowed)}"
 
 
 def test_every_section_the_suite_points_to_exists_in_the_specification():

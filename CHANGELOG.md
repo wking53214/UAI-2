@@ -11,6 +11,10 @@ Added
 - `docs/interop/UAI-2.md`, revision 1: the first written specification of the provider-neutral interface (request,
   response, portable text profile, failure categories, the `uai.provenance.v1` record, transport and key rules).
   Written from the code; its Annex B lists eight places where the reference differs or is weak. No code changed.
+- `contracts/uai2/`: the UAI-2 conformance suite. 52 cases, a standard-library runner that plays the provider on a
+  loopback address and checks what arrived there as well as what came back, and an adapter protocol any
+  implementation can speak. The reference passes; `tests/test_uai2_conformance.py` shows the suite catches ten
+  deliberate defects. CI runs it.
 - `uai.connect` and `uai.from_env`: one way in, six provider routes (GitHub Models, a seventh, was retired by GitHub on 2026-07-30).
 - `cns_interop.providers`: Groq and Cloudflare Workers AI clients beside Anthropic, Gemini, OpenAI and Copilot.
 - The `provider-call` evidence kind: a pass can carry the decider's signed record of the provider call.

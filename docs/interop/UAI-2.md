@@ -2,8 +2,9 @@
 
 > **Status.** Revision 1, written 2026-12-02 from the code at commit `42ca34f`. It describes the interface as it is
 > implemented, so that someone else can implement it without reading the source. One implementation exists (Python,
-> `uai/` and `cns_interop/providers.py`). No conformance suite exists yet, no second implementation exists, and no one
-> outside the project has reviewed this text. Where the reference does something this text does not require, or does
+> `uai/` and `cns_interop/providers.py`). A conformance suite of 52 cases checks an implementation against this text
+> ([contracts/uai2/](../../contracts/uai2/README.md)); the reference passes it. No second implementation exists, and no
+> one outside the project has reviewed this text. Where the reference does something this text does not require, or does
 > something questionable, Annex B says so instead of hiding it.
 
 UAI-2 is the part of this repository that lets a caller ask a model for text without knowing which company runs the
@@ -266,6 +267,13 @@ hostile server cannot hold the caller.
 8. **Error detail.** An implementation MAY include the provider's own error message in a reason, shortened, with any
    occurrence of the key replaced.
 
+## Conformance
+
+The suite in [contracts/uai2/](../../contracts/uai2/README.md) checks an implementation through a small adapter
+program, against a stand-in provider on a loopback address. Each case names the section of this text that decides
+it. Passing it is necessary for conformance, not sufficient: it covers the portable text profile on the six routes in
+Annex A, and it leaves out the places listed in Annex B.
+
 ## Change control
 
 This is revision 1. Any change to sections 2 to 8 that a conforming implementation would notice makes a new
@@ -328,8 +336,7 @@ change.
 
 ### Open items for later revisions
 
-- A conformance suite: request cases that must be refused, recorded provider answers that must map to a given
-  response or category, and an adapter program an outside implementation can run against it.
+- Conformance cases for the Annex B items, once each is settled by changing the text or the code.
 - Capability discovery: a way for a route to state what it supports (an ending report, a system instruction, more
   than one turn, settings) so that wider profiles can be defined without pretending every provider supports
   everything.

@@ -29,7 +29,7 @@ The repository contains two layers with different maturity. They should be judge
 | Code | `uai/` (5 files), `cns_interop/providers.py` | `cns_interop/` (Python), `interop/node/` (Node) |
 | Written specification | [docs/interop/UAI-2.md](docs/interop/UAI-2.md), revision 1, written from the code | [docs/interop/UAI-1.md](docs/interop/UAI-1.md) |
 | Implementations | one, Python | two, Python and Node, written by the same project |
-| Conformance suite | none | 72 cases, covering the receive operation |
+| Conformance suite | 52 cases against a stand-in provider ([contracts/uai2/](contracts/uai2/README.md)) | 72 cases, covering the receive operation |
 | Wire version | none | `uai/1` |
 
 "UAI-2" is not a protocol version. It is the name of this repository and of the provider-interface work in it, whose
@@ -597,8 +597,8 @@ An independent implementer is likely to hit these. They are listed so the result
   capability. The author of the Go reader written from it listed nine places where a guess was needed
   ([interop/policy_go/README.md](interop/policy_go/README.md)).
 - **The provider interface (Layer A) specification is new and untested by anyone else.**
-  [docs/interop/UAI-2.md](docs/interop/UAI-2.md) was written from the one implementation and has no conformance
-  suite; its Annex B lists where the reference differs or is weak.
+  [docs/interop/UAI-2.md](docs/interop/UAI-2.md) was written from the one implementation. Its 52-case suite
+  ([contracts/uai2/](contracts/uai2/README.md)) leaves out the places its Annex B lists as different or weak.
 
 ## J. Known limitations and open questions
 
@@ -609,8 +609,8 @@ Limitations:
    of one family. Agreement between the implementations is therefore weaker evidence of a clear specification than
    agreement between unrelated teams would be.
 3. The conformance suite covers the receive operation only.
-4. The provider interface has a specification written from its one implementation, no conformance suite, and works
-   through one narrow profile.
+4. The provider interface has a specification written from its one implementation and a conformance suite that
+   only that implementation has run, and works through one narrow profile.
 5. Two of the six front-door routes (OpenAI, Azure OpenAI) have never been called against the real service, and no
    live run has gone through `uai.connect`, the typed bridge or the `provider-call` record (section C).
 6. Every test and soak ran on one machine. Nothing has been shown across hosts on a real network.
@@ -642,6 +642,7 @@ Open questions a reviewer could answer:
 
 | Topic | Source | Specification or guide | Tests |
 |---|---|---|---|
+| Conformance, provider interface | `contracts/uai2/` | [contracts/uai2/README.md](contracts/uai2/README.md) | `tests/test_uai2_conformance.py` |
 | Typed model contract | `uai/protocol.py` | [docs/interop/UAI-2.md](docs/interop/UAI-2.md) section 2 | `tests/test_protocol.py` |
 | Portable bridge | `uai/bridge.py` | [docs/interop/UAI-2.md](docs/interop/UAI-2.md) sections 3 to 5 | `tests/test_uai2_bridge.py` |
 | Provider selection | `uai/connect.py` | [docs/QUICKSTART.md](docs/QUICKSTART.md) | `tests/test_front_door.py` |
@@ -657,7 +658,7 @@ Open questions a reviewer could answer:
 | Grants and approvals | `grants.py`; `interop/node/grants.mjs` | UAI-1 section 7a | `test_grants.py`, `test_grants_enforced.py`, `test_node_receiver_parity.py` |
 | Ledgers | `ledger.py`, `ledger_postgres.py`; `interop/node/pg.mjs` | UAI-1 sections 7c, 8; [docs/interop/CONSISTENCY.md](docs/interop/CONSISTENCY.md) | `test_ledger.py`, `test_ledger_postgres.py`, `test_ledger_conformance.py` |
 | Transport | `transport.py` | [docs/interop/SECURITY_PROFILES.md](docs/interop/SECURITY_PROFILES.md) | `test_transport.py` |
-| Conformance | `contracts/uai1/` | [docs/interop/implementers/README.md](docs/interop/implementers/README.md) | `test_uai1_package.py`, `tests/test_outsider_kit.py` |
+| Conformance, UAI-1 | `contracts/uai1/` | [docs/interop/implementers/README.md](docs/interop/implementers/README.md) | `test_uai1_package.py`, `tests/test_outsider_kit.py` |
 | CNS boundary | `cns_interop/decision.py::from_super_gate` | [UAI_CNS_INTEGRATION_BOUNDARY.md](UAI_CNS_INTEGRATION_BOUNDARY.md) | `test_partial_decision_export.py`, `test_uai_vectors.py` |
 | Evidence | `evidence/` | [docs/EVIDENCE.md](docs/EVIDENCE.md), [CLAIM_EVIDENCE_CROSSWALK.md](CLAIM_EVIDENCE_CROSSWALK.md) | `tests/test_evidence_consistency.py` |
 
