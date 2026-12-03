@@ -27,7 +27,7 @@ The repository contains two layers with different maturity. They should be judge
 |---|---|---|
 | Purpose | call several model providers through one request and response shape | let two separate systems request, sign and verify a decision |
 | Code | `uai/` (5 files), `cns_interop/providers.py` | `cns_interop/` (Python), `interop/node/` (Node) |
-| Written specification | none; section B1 of this page describes the code | [docs/interop/UAI-1.md](docs/interop/UAI-1.md) |
+| Written specification | [docs/interop/UAI-2.md](docs/interop/UAI-2.md), revision 1, written from the code | [docs/interop/UAI-1.md](docs/interop/UAI-1.md) |
 | Implementations | one, Python | two, Python and Node, written by the same project |
 | Conformance suite | none | 72 cases, covering the receive operation |
 | Wire version | none | `uai/1` |
@@ -73,8 +73,9 @@ Component responsibilities:
 
 ### B1. The typed model contract (Layer A)
 
-Defined in [uai/protocol.py](uai/protocol.py). Pure data, no I/O. There is no separate specification document; this
-section and the source are the contract.
+Defined in [uai/protocol.py](uai/protocol.py). Pure data, no I/O. The specification is
+[docs/interop/UAI-2.md](docs/interop/UAI-2.md); this section summarizes the code, and where the two differ the
+specification's Annex B says how.
 
 `ModelRequest` (frozen dataclass):
 
@@ -595,8 +596,9 @@ An independent implementer is likely to hit these. They are listed so the result
 - **The model-answer contract** ([docs/interop/POLICY_CHAIN_SPEC.md](docs/interop/POLICY_CHAIN_SPEC.md)) covers one
   capability. The author of the Go reader written from it listed nine places where a guess was needed
   ([interop/policy_go/README.md](interop/policy_go/README.md)).
-- **The provider interface (Layer A) has no specification to implement from.** Section B1 of this page is the
-  nearest thing.
+- **The provider interface (Layer A) specification is new and untested by anyone else.**
+  [docs/interop/UAI-2.md](docs/interop/UAI-2.md) was written from the one implementation and has no conformance
+  suite; its Annex B lists where the reference differs or is weak.
 
 ## J. Known limitations and open questions
 
@@ -607,7 +609,8 @@ Limitations:
    of one family. Agreement between the implementations is therefore weaker evidence of a clear specification than
    agreement between unrelated teams would be.
 3. The conformance suite covers the receive operation only.
-4. The provider interface has no written specification, one implementation, and works through one narrow profile.
+4. The provider interface has a specification written from its one implementation, no conformance suite, and works
+   through one narrow profile.
 5. Two of the six front-door routes (OpenAI, Azure OpenAI) have never been called against the real service, and no
    live run has gone through `uai.connect`, the typed bridge or the `provider-call` record (section C).
 6. Every test and soak ran on one machine. Nothing has been shown across hosts on a real network.
@@ -639,8 +642,8 @@ Open questions a reviewer could answer:
 
 | Topic | Source | Specification or guide | Tests |
 |---|---|---|---|
-| Typed model contract | `uai/protocol.py` | this page, B1 | `tests/test_protocol.py` |
-| Portable bridge | `uai/bridge.py` | this page, B1 | `tests/test_uai2_bridge.py` |
+| Typed model contract | `uai/protocol.py` | [docs/interop/UAI-2.md](docs/interop/UAI-2.md) section 2 | `tests/test_protocol.py` |
+| Portable bridge | `uai/bridge.py` | [docs/interop/UAI-2.md](docs/interop/UAI-2.md) sections 3 to 5 | `tests/test_uai2_bridge.py` |
 | Provider selection | `uai/connect.py` | [docs/QUICKSTART.md](docs/QUICKSTART.md) | `tests/test_front_door.py` |
 | Provider clients | `cns_interop/providers.py` | this page, C | `tests/test_provider_layer.py`, `cns_interop/tests/test_providers.py` |
 | Model answer to verdict | `cns_interop/adapter.py`, `uai/judge.py` | [docs/interop/POLICY_CHAIN_SPEC.md](docs/interop/POLICY_CHAIN_SPEC.md) | `cns_interop/tests/test_adapter.py`, `tests/test_fuzz_policy.py` |
