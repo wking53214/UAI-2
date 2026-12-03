@@ -36,7 +36,6 @@ class GeminiAdapter:
         self._model = model
         self._base_url = base_url.rstrip("/")
         self._timeout_s = timeout_s
-        self.last_evidence = None
 
     def __call__(self, prompt, max_output_tokens):
         body = {
@@ -46,19 +45,18 @@ class GeminiAdapter:
         encoded = json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
         request_hash = hashlib.sha256(encoded).hexdigest()
         started = time.perf_counter()
-        self.last_evidence = None
-        self._response_hash = None
+        captured = {"response_sha256": None}
         try:
-            return self._execute(prompt, max_output_tokens)
+            return self._execute(prompt, max_output_tokens, captured)
         except ProviderExecutionError as exc:
-            self.last_evidence = GeminiExecutionEvidence(
-                "google-gemini", self._model, None, request_hash, self._response_hash,
+            exc.adapter_evidence = GeminiExecutionEvidence(
+                "google-gemini", self._model, None, request_hash, captured["response_sha256"],
                 int((time.perf_counter() - started) * 1000), "ERROR", None,
                 "failure", exc.category, getattr(exc, "http_status", None),
             )
             raise
 
-    def _execute(self, prompt, max_output_tokens):
+    def _execute(self, prompt, max_output_tokens, captured):
         body = {
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {"maxOutputTokens": max_output_tokens},
@@ -98,7 +96,7 @@ class GeminiAdapter:
             raise ProviderExecutionError("http_error", f"Gemini HTTP status {status}")
 
         response_hash = hashlib.sha256(raw).hexdigest()
-        self._response_hash = response_hash
+        captured["response_sha256"] = response_hash
         try:
             data = json.loads(raw)
         except (UnicodeDecodeError, json.JSONDecodeError):
@@ -142,13 +140,14 @@ class GeminiAdapter:
 
         reported_model = data.get("modelVersion")
         request_id = data.get("responseId")
-        self.last_evidence = GeminiExecutionEvidence(
+        evidence = GeminiExecutionEvidence(
             "google-gemini", self._model,
             reported_model if isinstance(reported_model, str) else None,
             request_hash, response_hash, latency, finish,
             request_id if isinstance(request_id, str) else None,
         )
         return ProviderResult(
+            adapter_evidence=evidence,
             content="".join(texts),
             provider="google-gemini",
             model=self._model,

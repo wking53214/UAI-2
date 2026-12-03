@@ -1,0 +1,24 @@
+diff --git a/cns_interop/providers.py b/cns_interop/providers.py
+index 0ba5e1c..d6ddefa 100644
+--- a/cns_interop/providers.py
++++ b/cns_interop/providers.py
+@@ -172,13 +172,17 @@ def anthropic_complete(api_key: str, model: str, log: ProvenanceLog, *, base_url
+ 
+ 
+ def gemini_complete(api_key: str, model: str, log: ProvenanceLog, *, base_url: str = "https://generativelanguage.googleapis.com",
+-                    timeout_s: float = 30.0, max_response_bytes: int = MAX_RESPONSE_BYTES) -> Callable[[str], str]:
++                    timeout_s: float = 30.0, max_tokens: int = 512,
++                    max_response_bytes: int = MAX_RESPONSE_BYTES) -> Callable[[str], str]:
+     """`complete(prompt)` over Google's Gemini generateContent. The key is sent in a header, never in the URL."""
+     if not api_key or not model or "/" in model or "?" in model:
+         raise ValueError("an API key and a plain model name are needed")
+ 
+     def call(prompt: str, rec: Provenance) -> str:
+-        body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}]}
++        body = {
++            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
++            "generationConfig": {"maxOutputTokens": max_tokens},
++        }
+         rec.request_sha256 = _digest(json.dumps(body, sort_keys=True).encode())
+         url = f"{base_url.rstrip('/')}/v1beta/models/{urllib.parse.quote(model)}:generateContent"
+         status, raw = _post(url, {"x-goog-api-key": api_key}, body, timeout_s, max_response_bytes)

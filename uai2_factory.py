@@ -8,7 +8,7 @@ from uai2_groq import GroqAdapter
 from uai2_cloudflare import CloudflareAdapter
 
 
-def create_provider(environ=None):
+def create_provider(environ=None, *, cns_package="", cns_git_head=None):
     """Build the configured provider behind the common CNS interface."""
     env = os.environ if environ is None else environ
 
@@ -32,7 +32,8 @@ def create_provider(environ=None):
 
         adapter = CloudflareAdapter(account_id, api_token, model)
         return PortableTextProvider(
-            adapter, "cloudflare-workers-ai", model
+            adapter, "cloudflare-workers-ai", model,
+            cns_package=cns_package, cns_git_head=cns_git_head,
         )
 
     if selected == "gemini":
@@ -49,4 +50,7 @@ def create_provider(environ=None):
         raise ValueError(key_name + " is required for selected provider")
 
     adapter = adapter_class(api_key, model)
-    return PortableTextProvider(adapter, identity, model)
+    return PortableTextProvider(
+        adapter, identity, model,
+        cns_package=cns_package, cns_git_head=cns_git_head,
+    )

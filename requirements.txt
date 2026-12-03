@@ -1,0 +1,16 @@
+# UAI-2 runtime and test dependencies.
+#
+# CNS is pinned by full commit SHA, not by version. Commit 921fbf1 (the merge
+# of CNS PR #80, the Anthropic provider adapter) carries the provider contract
+# UAI-2 imports, cns_composition.providers. Its pyproject still says version
+# 2.3.0, the same string as tag v2.3.0 on a different commit (41592fb, which
+# has no provider package), so a version pin cannot tell the two apart.
+#
+# Deliberately excluded: the cns/gate.py changes on CNS main after 921fbf1.
+# They are pending a separate review. cns/gate.py at 921fbf1 is byte-identical
+# to v2.3.0, the revision Sentinel OS pins.
+#
+# tests/test_cns_contract_pin.py fails if the imported CNS files are not the
+# 921fbf1 bytes, for example when PYTHONPATH points at a stale local copy.
+cns @ git+https://github.com/wking53214/CNS.git@921fbf170dbf4a1014be1a4cda2d92561a7b1b02
+pytest==9.1.1

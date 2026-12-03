@@ -1,0 +1,29 @@
+{
+  "timestamp": "2026-11-06T20:02:50.210498+00:00",
+  "application_function": "ask_stack",
+  "configured_provider": "groq",
+  "configured_model": "openai/gpt-oss-120b",
+  "response_type": "ModelResponse",
+  "provider": "groq",
+  "model": "openai/gpt-oss-120b",
+  "completion_status": "complete",
+  "response_content": "UAI-2 FACTORY PORTABILITY PASS",
+  "request_id": "chatcmpl-ec12649f-d9e9-421e-80e0-f7a3cdabb077",
+  "usage": {
+    "input_tokens": 84,
+    "output_tokens": 56
+  },
+  "adapter_evidence": {
+    "provider": "groq",
+    "model_requested": "openai/gpt-oss-120b",
+    "model_reported": "openai/gpt-oss-120b",
+    "request_sha256": "5ada8807e6d1bfd0b6ad9fac3477bfea67d334fd6a434e963c854315dc8e394f",
+    "response_sha256": "db9159676c34880def2c856185993c66c6da68a14a4038f37871aecdd56d6454",
+    "latency_ms": 514,
+    "finish_reason": "stop",
+    "request_id": "chatcmpl-ec12649f-d9e9-421e-80e0-f7a3cdabb077",
+    "outcome": "success",
+    "error_category": null,
+    "http_status": null
+  }
+}

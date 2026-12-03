@@ -1,0 +1,19 @@
+{
+  "completion_status": "complete",
+  "error_category": null,
+  "latency_ms": 687,
+  "model_reported": "openai/gpt-oss-120b",
+  "model_requested": "openai/gpt-oss-120b",
+  "outcome": "success",
+  "provider": "groq",
+  "request_id": "chatcmpl-3ce95617-b0ff-4622-bdcb-9f0153a2c63d",
+  "request_sha256": "fced18ece868ab29ce0da4c46d2c2f73f6a94fd126d4296a796d8fa9c227817e",
+  "response_content": "UAI-2 LIVE GROQ CONTRACT PASS",
+  "response_sha256": "c81e62f66772a6a2e37b70426cfc241d4e4d798ea53f1e8e2a984293e1163496",
+  "test": "uai2_live_groq_contract",
+  "timestamp_utc": "2026-11-06T19:43:47.480059+00:00",
+  "usage": {
+    "input_tokens": 84,
+    "output_tokens": 82
+  }
+}

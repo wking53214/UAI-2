@@ -78,7 +78,7 @@ class GeminiAdapterTests(unittest.TestCase):
             max_output_tokens=PORTABLE_MAX_OUTPUT_TOKENS,
             generation_settings={},
         )
-        result = provider.generate(request)
+        result, record = provider.generate_traced(request)
 
         self.assertIsInstance(result, ModelResponse)
         self.assertEqual(result.content, "stub answer")
@@ -95,11 +95,11 @@ class GeminiAdapterTests(unittest.TestCase):
         self.assertEqual({k.lower(): v for k, v in captured["headers"].items()}["x-goog-api-key"], "stub-secret-key")
         self.assertNotIn("stub-secret-key", captured["raw"].decode())
 
-        evidence = adapter.last_evidence
-        self.assertEqual(evidence.outcome, "success")
-        self.assertEqual(len(evidence.request_sha256), 64)
-        self.assertEqual(len(evidence.response_sha256), 64)
-        self.assertEqual(evidence.model_reported, "gemini-test-reported")
+        stage = record["stages"]["adapter_invocation"]
+        self.assertEqual(stage["outcome"], "success")
+        self.assertEqual(len(stage["wire_request_sha256"]), 64)
+        self.assertEqual(len(stage["raw_response"]["sha256"]), 64)
+        self.assertEqual(stage["model_reported"], "gemini-test-reported")
 
     def test_max_tokens_finish_reason_survives_bridge(self):
         StubHandler.payload["candidates"][0]["finishReason"] = "MAX_TOKENS"
@@ -125,7 +125,7 @@ class GeminiAdapterTests(unittest.TestCase):
 
         self.assertEqual(caught.exception.category, "rate_limit")
         self.assertNotIn("private provider detail", str(caught.exception))
-        evidence = adapter.last_evidence
+        evidence = caught.exception.adapter_evidence
         self.assertEqual(evidence.outcome, "failure")
         self.assertEqual(evidence.error_category, "rate_limit")
         self.assertEqual(evidence.http_status, 429)
@@ -139,9 +139,9 @@ class GeminiAdapterTests(unittest.TestCase):
         with self.assertRaises(ProviderExecutionError) as caught:
             adapter("hello", 512)
         self.assertEqual(caught.exception.category, "invalid_response")
-        self.assertEqual(adapter.last_evidence.outcome, "failure")
-        self.assertEqual(adapter.last_evidence.error_category, "invalid_response")
-        self.assertEqual(len(adapter.last_evidence.response_sha256), 64)
+        self.assertEqual(caught.exception.adapter_evidence.outcome, "failure")
+        self.assertEqual(caught.exception.adapter_evidence.error_category, "invalid_response")
+        self.assertEqual(len(caught.exception.adapter_evidence.response_sha256), 64)
 
     def test_safety_finish_reason_is_preserved(self):
         StubHandler.payload["candidates"][0]["finishReason"] = "SAFETY"
@@ -161,8 +161,8 @@ class GeminiAdapterTests(unittest.TestCase):
             adapter("hello", 512)
         self.assertEqual(caught.exception.category, "authentication")
         self.assertNotIn("private auth detail", str(caught.exception))
-        self.assertEqual(adapter.last_evidence.http_status, 401)
-        self.assertEqual(adapter.last_evidence.error_category, "authentication")
+        self.assertEqual(caught.exception.adapter_evidence.http_status, 401)
+        self.assertEqual(caught.exception.adapter_evidence.error_category, "authentication")
 
     def test_oversized_response_is_rejected(self):
         StubHandler.raw_body = b"x" * 2_000_001
@@ -170,8 +170,8 @@ class GeminiAdapterTests(unittest.TestCase):
         with self.assertRaises(ProviderExecutionError) as caught:
             adapter("hello", 512)
         self.assertEqual(caught.exception.category, "response_too_large")
-        self.assertEqual(adapter.last_evidence.outcome, "failure")
-        self.assertEqual(adapter.last_evidence.error_category, "response_too_large")
+        self.assertEqual(caught.exception.adapter_evidence.outcome, "failure")
+        self.assertEqual(caught.exception.adapter_evidence.error_category, "response_too_large")
 
 
 if __name__ == "__main__":

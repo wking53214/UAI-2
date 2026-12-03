@@ -147,17 +147,17 @@ class FactoryFailureTests(unittest.TestCase):
 
                     self.assertEqual(caught.exception.category, expected)
                     self.assertEqual(
-                        adapter.last_evidence.error_category,
+                        caught.exception.adapter_evidence.error_category,
                         expected,
                     )
                     self.assertEqual(
-                        adapter.last_evidence.outcome,
+                        caught.exception.adapter_evidence.outcome,
                         "failure",
                     )
 
                     if status in (401, 429):
                         self.assertEqual(
-                            adapter.last_evidence.http_status,
+                            caught.exception.adapter_evidence.http_status,
                             status,
                         )
 
@@ -167,7 +167,7 @@ class FactoryFailureTests(unittest.TestCase):
                     )
                     self.assertNotIn(
                         "stub-key",
-                        repr(adapter.last_evidence),
+                        repr(caught.exception.adapter_evidence),
                     )
 
 
