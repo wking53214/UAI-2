@@ -16,6 +16,8 @@ Added
 - `interop/jury.py`: the same documents through models from several companies, keeping each model's recommendation
   apart from the decider's final verdict.
 - 30 adversarial conformance cases and 9 boundary cases (72 in all), agreed by both implementations.
+- Every provenance record names its format (`schema`, `uai.provenance.v1`) and carries its own `call_id`, so a log
+  stays readable across format changes and a record can be named from elsewhere. The signed `provider-call` evidence is unchanged.
 
 Changed
 - The request digest in a provenance record is the digest of the bytes sent.

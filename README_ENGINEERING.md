@@ -132,7 +132,10 @@ service or model actually answered. What the provider itself reported is kept in
 
 **Provenance record.** Each call appends a `cns_interop.providers.Provenance` row:
 `provider`, `model_requested`, `model_reported`, `request_sha256`, `response_sha256`, `latency_ms`,
-`finish_reason`, `call`, `outcome`, `reason`, `http_status`, `input_tokens`, `output_tokens`, `request_id`.
+`finish_reason`, `call`, `outcome`, `reason`, `http_status`, `input_tokens`, `output_tokens`, `request_id`,
+`schema`, `call_id`. `schema` names the record format (`uai.provenance.v1`, `PROVENANCE_SCHEMA`), so a log can be read
+correctly after the record changes. `call_id` is this process's own id for the one provider call, made here and unique per
+record; `request_id` is the provider's id, when it gives one. The signed `provider-call` evidence is unchanged.
 The two digests are SHA-256 of the exact request bytes sent and response bytes read. The typed bridge keeps no
 record between calls; `Connection.log` keeps them for the decision path.
 
