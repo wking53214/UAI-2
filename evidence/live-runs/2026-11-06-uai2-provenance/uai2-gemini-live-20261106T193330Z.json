@@ -1,0 +1,19 @@
+{
+  "completion_status": "complete",
+  "error_category": null,
+  "latency_ms": 4664,
+  "model_reported": "gemini-3.1-flash-lite",
+  "model_requested": "gemini-3.1-flash-lite",
+  "outcome": "success",
+  "provider": "google-gemini",
+  "request_id": "hivuavaXKd27iLMPo9vjmQ8",
+  "request_sha256": "8e3e02a9f55dc44d5217f9ec166d1338b3ddd20e3eb1e1553b59712b08f50a39",
+  "response_content": "UAI-2 LIVE GEMINI CONTRACT PASS",
+  "response_sha256": "8a979af9543d48651b5a0e9e61f4a4364c1f8732cb3babcf62b0b9cb9b12bafe",
+  "test": "uai2_live_gemini_contract",
+  "timestamp_utc": "2026-11-06T19:33:30.071443+00:00",
+  "usage": {
+    "input_tokens": 13,
+    "output_tokens": 9
+  }
+}
