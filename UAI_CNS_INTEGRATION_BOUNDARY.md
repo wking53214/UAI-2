@@ -51,9 +51,9 @@ Version: `pyproject.toml` requires `cns @ git+https://github.com/wking53214/CNS.
 
 Where to read the CNS side (three files are enough):
 
-- the fingerprint rule for implementers: <https://github.com/wking53214/CNS/blob/v4.0.0/contracts/DIGEST.md>
-- the code: <https://github.com/wking53214/CNS/blob/v4.0.0/cns/gate.py>
-- the roster: <https://github.com/wking53214/CNS/blob/v4.0.0/cns_composition/super_gate.py>
+- the fingerprint rule for implementers: <https://github.com/wking53214/CNS/blob/v4.4.0/contracts/DIGEST.md>
+- the code: <https://github.com/wking53214/CNS/blob/v4.4.0/cns/gate.py>
+- the roster: <https://github.com/wking53214/CNS/blob/v4.4.0/cns_composition/super_gate.py>
 
 The answer key for the fingerprint, `contracts/digest-vectors.json`, is copied into this repository. The copy is
 byte-identical to the file at CNS `v4.0.0` (compared on 2026-11-18).
