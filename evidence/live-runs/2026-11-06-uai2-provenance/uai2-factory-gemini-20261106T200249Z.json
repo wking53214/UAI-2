@@ -1,0 +1,29 @@
+{
+  "timestamp": "2026-11-06T20:02:49.691582+00:00",
+  "application_function": "ask_stack",
+  "configured_provider": "gemini",
+  "configured_model": "gemini-3.1-flash-lite",
+  "response_type": "ModelResponse",
+  "provider": "google-gemini",
+  "model": "gemini-3.1-flash-lite",
+  "completion_status": "complete",
+  "response_content": "UAI-2 FACTORY PORTABILITY PASS",
+  "request_id": "ZzLuauSVD9bC_PUPsNyUOA",
+  "usage": {
+    "input_tokens": 13,
+    "output_tokens": 9
+  },
+  "adapter_evidence": {
+    "provider": "google-gemini",
+    "model_requested": "gemini-3.1-flash-lite",
+    "model_reported": "gemini-3.1-flash-lite",
+    "request_sha256": "6d3dd9fdfbfd4ae47f15aeab1576e867d3044eb78e0c410a33ce64ff9accdfd6",
+    "response_sha256": "8fb08aea914e49597de4f9a30d5893762a8bcee75c5d52892240848eb50f4a88",
+    "latency_ms": 3798,
+    "finish_reason": "STOP",
+    "request_id": "ZzLuauSVD9bC_PUPsNyUOA",
+    "outcome": "success",
+    "error_category": null,
+    "http_status": null
+  }
+}

@@ -38,15 +38,20 @@ import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
-from dataclasses import asdict, dataclass
+import uuid
+from dataclasses import asdict, dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .envelope import Refused
 
-__all__ = ["Provenance", "ProvenanceLog", "anthropic_complete", "gemini_complete", "openai_complete", "copilot_complete",
+__all__ = ["PROVENANCE_SCHEMA", "Provenance", "ProvenanceLog", "anthropic_complete", "gemini_complete", "openai_complete", "copilot_complete",
            "groq_complete", "openrouter_complete", "cloudflare_complete", "MAX_RESPONSE_BYTES"]
 
 MAX_RESPONSE_BYTES = 262_144
+
+#: The format of a `Provenance` record. It is written into every record, so a log written today can still be read correctly
+#: after the record changes. Change it whenever a field is added, removed or given a new meaning.
+PROVENANCE_SCHEMA = "uai.provenance.v1"
 
 
 def _digest(data: bytes) -> str:
@@ -69,6 +74,9 @@ class Provenance:
     input_tokens: Optional[int] = None   # as the provider reported them, when it did
     output_tokens: Optional[int] = None
     request_id: str = ""                 # the provider's own id for the exchange, when it gives one
+    schema: str = PROVENANCE_SCHEMA      # the record format (see PROVENANCE_SCHEMA)
+    call_id: str = field(default_factory=lambda: uuid.uuid4().hex)  # this process's own id for this one provider call, unique
+    #   per record and made here, not by the provider: a line in a log, a piece of evidence or a later record can name it
 
 
 class ProvenanceLog:
