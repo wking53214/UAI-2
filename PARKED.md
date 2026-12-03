@@ -21,7 +21,8 @@ The open question is whether the design (not the code) is worth bringing to `uai
 - Layer: `uai2_provenance.py`, `uai2_provenance_validate.py`, `uai2_execute.py`, `uai2_contract.py`, `uai2_live_provenance.py`
 - Changed adapters: `uai2_bridge.py`, `uai2_factory.py`, `uai2_gemini.py`
 - Tests: `tests/test_uai2_provenance.py`, `tests/test_uai2_execute.py`, `tests/test_uai2_contract.py`, `tests/test_uai2_live_provenance.py`, `tests/test_uai2_single_entrypoint.py`, `tests/test_uai2_v1_historical_evidence.py`, `tests/test_cns_contract_pin.py`
-- Not included: the `uai2_groq` and `uai2_cloudflare` changes from the salvage, left out by a token-pattern scan; those files are at the parent's version here.
+- Salvage Groq and Cloudflare adapters: added in `4411e90`, with `tests/test_uai2_groq.py`.
+- Salvage `tests/test_uai2_cloudflare.py`: added afterwards. A token-pattern scan first held it back for a Bearer value of 20+ characters. That value is a made-up test fixture: the same line was already in this branch's earlier version of the file (and in main's history since `f899196`), and it matches no credential. With it, the 6 Cloudflare adapter tests that failed against the parent's version pass.
 
 ## Related
 
