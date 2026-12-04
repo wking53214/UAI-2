@@ -135,7 +135,7 @@ def test_an_honest_answer_becomes_a_verified_decision_and_the_call_is_recorded(p
         assert len(rec.request_sha256) == 64 and len(rec.response_sha256) == 64
         assert (rec.input_tokens, rec.output_tokens) == (7, 3)
         assert rec.finish_reason == ("stop" if provider != "cloudflare" else "")     # Workers AI never says why it stopped
-        assert rec.request_id == ("c1" if provider != "cloudflare" else "ray-123")
+        assert rec.request_id == ("c1" if provider != "cloudflare" else "")
         low = exchange(make(provider, stub.url, log), log, income=100_000)
         assert low.verdict == "retry" and not low.allowed                      # the policy re-checked; the model's pass did not stand
     finally:

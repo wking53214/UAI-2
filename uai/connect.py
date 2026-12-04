@@ -119,7 +119,8 @@ class Connection:
                                   usage=usage, request_id=rec.request_id or None,
                                   native_response={"finish_reason": rec.finish_reason, "model_reported": rec.model_reported,
                                                    "request_sha256": rec.request_sha256,
-                                                   "response_sha256": rec.response_sha256})
+                                                   "response_sha256": rec.response_sha256,
+                                                   **({"edge_id": rec.edge_id} if rec.edge_id else {})})
 
         return PortableTextProvider(complete, self.provider, self.model)
 

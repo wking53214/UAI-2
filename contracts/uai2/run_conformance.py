@@ -34,7 +34,8 @@ from typing import Any, Dict, List, Optional, Tuple
 class StandIn:
     """One loopback HTTP server that answers every request the same way and remembers what arrived."""
 
-    def __init__(self, status: int, body: bytes, *, delay_s: float = 0.0, location: str = "") -> None:
+    def __init__(self, status: int, body: bytes, *, delay_s: float = 0.0, location: str = "",
+                 headers: Dict[str, str] | None = None) -> None:
         self.received: List[Dict[str, Any]] = []
         outer = self
 
@@ -50,6 +51,8 @@ class StandIn:
                     self.send_response(status)
                     if location:
                         self.send_header("location", location)
+                    for name, value in (headers or {}).items():
+                        self.send_header(name, value)
                     self.send_header("content-type", "application/json")
                     self.send_header("content-length", str(len(body)))
                     self.end_headers()
@@ -190,7 +193,8 @@ def run_case(case: Dict[str, Any], suite: Dict[str, Any], route_name: str,
             second = StandIn(200, json.dumps(route["ok_body"]).encode())
             servers.append(second)
             location = second.url + "/redirected"
-        first = StandIn(int(serve["status"]), served, delay_s=float(serve.get("delay_s", 0.0)), location=location)
+        first = StandIn(int(serve["status"]), served, delay_s=float(serve.get("delay_s", 0.0)), location=location,
+                       headers=serve.get("headers"))
         servers.insert(0, first)
         base = first.url
     timeout_s = float(case.get("timeout_s", 10.0))

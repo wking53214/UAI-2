@@ -77,6 +77,8 @@ class Provenance:
     schema: str = PROVENANCE_SCHEMA      # the record format (see PROVENANCE_SCHEMA)
     call_id: str = field(default_factory=lambda: uuid.uuid4().hex)  # this process's own id for this one provider call, unique
     #   per record and made here, not by the provider: a line in a log, a piece of evidence or a later record can name it
+    edge_id = ""    # Cloudflare's cf-ray for the exchange, when its edge answered. Not a dataclass field, so the record
+    #   format is unchanged; it names the edge, never the provider's request (UAI-2 Annex B item 7)
 
 
 class ProvenanceLog:
@@ -205,8 +207,8 @@ def _post(url: str, headers: Dict[str, str], body: Dict[str, Any], timeout_s: fl
     status, raw, ray = box["ok"]
     if rec is not None:
         rec.http_status = status
-        if ray and not rec.request_id:
-            rec.request_id = ray[:120]
+        if ray:
+            rec.edge_id = ray[:120]     # never request_id: it names Cloudflare's edge, not the provider's request
     return status, raw
 
 

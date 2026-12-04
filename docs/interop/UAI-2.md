@@ -2,7 +2,7 @@
 
 > **Status.** Revision 1, written 2026-12-02 from the code at commit `42ca34f`. It describes the interface as it is
 > implemented, so that someone else can implement it without reading the source. One implementation exists (Python,
-> `uai/` and `cns_interop/providers.py`). A conformance suite of 52 cases checks an implementation against this text
+> `uai/` and `cns_interop/providers.py`). A conformance suite of 61 cases checks an implementation against this text
 > ([contracts/uai2/](../../contracts/uai2/README.md)); the reference passes it. A second implementation (Node,
 > `interop/node/uai2.mjs`) was written on 2026-12-03 from this text and the suite, in an AI session run by the author,
 > without consulting the reference's source; it passes the suite too. It is separately written, by the same project,
@@ -311,11 +311,11 @@ against the real service, and no live run has yet gone through `uai.connect` or 
 
 ## Annex B (informative): where the reference differs or is weak
 
-Found while writing this revision against commit `42ca34f`. None is fixed here; each is a candidate for a later
-change. The Node implementation follows the normative text, not the reference, at items 3 (a newer Cloudflare model's
-`length` is returned as `max_tokens`), 4 (an empty answer is returned on every route), 6 (an unexpected error keeps its
-kind in the reason) and 7 (the `cf-ray` edge id goes to `native_response`, never to `request_id`). The suite covers
-none of these, so the two implementations can differ there and both pass.
+Found while writing this revision against commit `42ca34f`. None was fixed in the revision itself; each was a
+candidate for a later change. Items 3, 4, 6 and 7, where the Node implementation followed the normative text and the
+reference did not, were settled on 2026-12-04 by changing the reference to match the text; the text did not change.
+Items 3, 4 and 7 now have suite cases. Item 6 cannot be caused from outside an implementation, so each
+implementation's own tests cover it. Items 1, 2, 5 and 8 are open.
 
 1. **The identity check cannot fail on the front-door path.** `Connection.model_provider()` builds every result with
    the same labels the bridge was configured with, so `identity_mismatch` is reachable only from a hand-written
@@ -342,8 +342,10 @@ none of these, so the two implementations can differ there and both pass.
    wrong. It now keeps its kind: the reason is "unexpected <class name> while reading the answer", as in Node. The
    error's message is still never copied, since it could hold anything, a key included. The suite cannot cause such an
    error from outside an implementation, so each implementation's own tests check it.
-7. **The request id can be an edge id.** When a provider answers through Cloudflare's edge and its body carries no
-   id, `request_id` holds the `cf-ray` header. It names the edge exchange, not the provider's own request.
+7. **Settled 2026-12-04, in the reference.** When a provider answered through Cloudflare's edge and its body carried
+   no id, `request_id` held the `cf-ray` header, which names the edge exchange, not the provider's own request. The
+   edge id now goes to `native_response.edge_id` and never to `request_id`, as in Node. Suite case
+   `cloudflare-edge-id-is-never-the-request-id`.
 8. **The decision path uses different output limits.** `Connection.complete`, used on the way to a UAI-1 decision,
    keeps each client's own default limit (16,000 for Anthropic, none sent for Gemini, 512 for the rest). Only the
    portable profile forces 512. The decision path is outside this specification but uses the same clients.

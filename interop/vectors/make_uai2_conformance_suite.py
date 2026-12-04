@@ -140,6 +140,11 @@ def build() -> Dict[str, Any]:
               serve={"status": 200, "body": _cf_legacy(text="")}))
     add(_case("cloudflare-legacy-answer-without-an-ending-is-unknown", "answer", "2.4, 3.4, 3.5", "cloudflare",
               _ok("cloudflare", status="unknown", request_id=None), serve={"status": 200, "body": _cf_legacy()}))
+    # Annex B item 7 (settled 2026-12-04): a cf-ray header names Cloudflare's edge, not the provider's request, so an
+    # answer whose body carries no id has no request_id even when the edge sent one.
+    add(_case("cloudflare-edge-id-is-never-the-request-id", "answer", "2.3, 3.4, 3.5", "cloudflare",
+              _ok("cloudflare", status="unknown", request_id=None),
+              serve={"status": 200, "body": _cf_legacy(), "headers": {"cf-ray": "8f0e1d2c3b4a5968-SJC"}}))
     add(_case("anthropic-thinking-blocks-are-skipped", "answer", "3.3", "anthropic",
               _ok("anthropic", content="the answer"),
               serve={"status": 200, "body": _anthropic([{"type": "thinking", "thinking": "reasoning", "signature": "s"},
