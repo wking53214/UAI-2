@@ -18,6 +18,10 @@ Added
   loopback address and checks what arrived there as well as what came back, and an adapter protocol any
   implementation can speak. The reference passes; `tests/test_uai2_conformance.py` shows the suite catches ten
   deliberate defects. CI runs it.
+- `interop/node/uai2.mjs`: a second implementation of the UAI-2 portable text profile (Node, standard library only),
+  written from `docs/interop/UAI-2.md` and the suite without consulting the Python source. It passes all 52 cases,
+  and `tests/test_uai2_node.py` shows the suite catches twelve deliberate defects in it. It follows the specification
+  text where Annex B items 3, 4, 6 and 7 say the reference does not. CI runs the suite against it.
 - `uai.connect` and `uai.from_env`: one way in, six provider routes (GitHub Models, a seventh, was retired by GitHub on 2026-07-30).
 - `cns_interop.providers`: Groq and Cloudflare Workers AI clients beside Anthropic, Gemini, OpenAI and Copilot.
 - The `provider-call` evidence kind: a pass can carry the decider's signed record of the provider call.

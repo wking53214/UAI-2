@@ -19,9 +19,11 @@ Exit status 0 means every case that applies to your adapter passed. The runner u
 | `run_conformance.py` | the runner |
 | this README | the adapter protocol and the checks |
 
-The Python reference's adapter is `interop/conformance/uai2_reference_adapter.py`. The reference refuses the
-`openai` and `copilot-azure` routes unless the caller opts in, because neither has been called against the real service;
-its adapter opts in so the suite can test both against the stand-in.
+The Python reference's adapter is `interop/conformance/uai2_reference_adapter.py`. The Node implementation's
+(`interop/node/uai2.mjs`, written from the specification and this suite) is `interop/node/uai2_conformance_adapter.mjs`.
+Both pass every case. The Python reference refuses the `openai` and `copilot-azure` routes unless the caller opts in,
+because neither has been called against the real service; its adapter opts in so the suite can test both against the
+stand-in. That refusal is the reference's policy, not a rule of the interface.
 
 ## The adapter protocol
 
@@ -98,4 +100,5 @@ Not covered:
 `tests/test_uai2_conformance.py` runs the suite against ten copies of the reference, each broken on purpose in one
 way (following redirects, adding a setting to the request, skipping the key check, skipping the address check, no size
 cap, calling `unknown` "complete", putting the key in an error, a wrong digest, refusing cut-off answers, and an
-adapter that answers without calling anything). Each must fail the case written for it.
+adapter that answers without calling anything). Each must fail the case written for it. `tests/test_uai2_node.py`
+does the same to twelve broken copies of the Node implementation.
