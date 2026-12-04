@@ -484,14 +484,16 @@ def openrouter_complete(api_key: str, model: str, log: ProvenanceLog, *, base_ur
 
 def cloudflare_complete(api_key: str, model: str, log: ProvenanceLog, *, account_id: str,
                         base_url: str = "https://api.cloudflare.com/client/v4", timeout_s: float = 45.0,
-                        max_tokens: int = 512, max_response_bytes: int = MAX_RESPONSE_BYTES) -> Callable[[str], str]:
+                        max_tokens: int = 512, max_response_bytes: int = MAX_RESPONSE_BYTES,
+                        truncated_ok: bool = False) -> Callable[[str], str]:
     """`complete(prompt)` over Cloudflare Workers AI (`/accounts/<account>/ai/run/<model>`), with an API token.
 
     `account_id` is yours and is letters and digits only. `model` is a catalog name such as "@cf/meta/llama-3.1-8b-instruct".
     Older catalog models answer `{"response": text}` and do not say why the answer ended, so a cut-off answer cannot be told
     from a complete one: the record's `finish_reason` stays empty, and a decider that must not act on a truncated answer
     should use a provider that reports it. Newer models answer in the Chat Completions shape (`choices`), which is read with
-    the same exact rules as the OpenAI-compatible routes: one choice, finished with `stop`, one plain text message."""
+    the same exact rules as the OpenAI-compatible routes: one choice, finished with `stop`, one plain text message, and with
+    `truncated_ok` an answer that reports `length` is returned as the others are (UAI-2 Annex B item 3)."""
     if not api_key or not model or "?" in model or "#" in model or ".." in model:
         raise ValueError("an API token and a plain model name are needed")
     if not isinstance(account_id, str) or not account_id.isalnum():
@@ -516,7 +518,7 @@ def cloudflare_complete(api_key: str, model: str, log: ProvenanceLog, *, account
             rec.model_reported = str(result.get("model", ""))
             _usage(rec, result.get("usage"), "prompt_tokens", "completion_tokens")
             _request_id(rec, result.get("id"))
-            answer = _read_choice(rec, result, truncated_ok=False)
+            answer = _read_choice(rec, result, truncated_ok=truncated_ok)
             if not answer.strip():
                 raise Refused("provider", "the answer carries no text")
             return answer

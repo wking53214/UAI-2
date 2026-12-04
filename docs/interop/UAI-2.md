@@ -325,9 +325,10 @@ none of these, so the two implementations can differ there and both pass.
    `SAFETY` ending and an answer that is not JSON all leave as `invalid_response`. A caller cannot tell "the provider
    declined" from "the provider sent something unreadable" without reading `reason`. A separate category (for
    example `refused`) would need a new revision.
-3. **Cloudflare's newer models are treated as if they never report an ending.** The route is marked not reporting
-   as a whole, so the portable path does not accept a cut-off answer from it. A newer model that says `length` is
-   failed with `invalid_response` instead of returned with `max_tokens`, even though it did report the ending.
+3. **Settled 2026-12-04, in the reference.** Cloudflare's newer models were treated as if they never reported an
+   ending, so a newer model that said `length` was failed with `invalid_response`. Sections 3.3 and 3.4 decide it: that
+   answer did report its ending and is returned with `max_tokens`, as Node already did. Only the older answer shape,
+   which reports nothing, is section 3.5. Suite case `cloudflare-chat-shape-cut-off-answer-is-returned-as-max_tokens`.
 4. **Empty answers are treated differently by route.** Cloudflare Workers AI fails an answer with no text; the
    other routes return an empty `content` with status `complete`.
 5. **A plain text result becomes `complete`.** `PortableTextProvider` accepts a provider function that returns bare

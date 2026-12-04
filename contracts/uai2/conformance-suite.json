@@ -469,6 +469,63 @@
    "class": "answer",
    "expect": {
     "response": {
+     "completion_status": "max_tokens",
+     "content": "hello",
+     "model": "stand-in-model",
+     "provider": "cloudflare-workers-ai",
+     "request_id": "chatcmpl-stand-in-1",
+     "usage": {
+      "input_tokens": 7,
+      "output_tokens": 2
+     }
+    }
+   },
+   "model": "stand-in-model",
+   "name": "cloudflare-chat-shape-cut-off-answer-is-returned-as-max_tokens",
+   "request": {
+    "generation_settings": {},
+    "max_output_tokens": 512,
+    "model": "stand-in-model",
+    "system_instruction": "",
+    "user_messages": [
+     "Reply with the word hello."
+    ]
+   },
+   "route": "cloudflare",
+   "serve": {
+    "body": {
+     "errors": [],
+     "messages": [],
+     "result": {
+      "choices": [
+       {
+        "finish_reason": "length",
+        "index": 0,
+        "message": {
+         "content": "hello",
+         "role": "assistant"
+        }
+       }
+      ],
+      "id": "chatcmpl-stand-in-1",
+      "model": "stand-in-model",
+      "object": "chat.completion",
+      "usage": {
+       "completion_tokens": 2,
+       "prompt_tokens": 7
+      }
+     },
+     "success": true
+    },
+    "status": 200
+   },
+   "spec": "3.3, 3.4, 3.5"
+  },
+  {
+   "basis": "specification",
+   "class": "answer",
+   "expect": {
+    "response": {
      "completion_status": "unknown",
      "content": "hello",
      "model": "stand-in-model",

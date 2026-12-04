@@ -4,6 +4,11 @@ The wire format has its own version (`uai/1`) and does not change with the packa
 
 ## 0.1.0 (not yet tagged)
 
+Fixed
+- UAI-2 Annex B item 3: on the Cloudflare Workers AI route, a newer model's answer that reports `length` is returned with
+  `max_tokens` in the portable profile, as sections 3.3 and 3.4 say, instead of failing as `invalid_response`. New suite
+  case; the Python reference failed it, Node passed it.
+
 Changed
 - Under `UAI_PROFILE=production` both receiver programs also require at least one `--revocation-authority`, and refuse one
   that is also a decider on `--trust`: a stolen key can sign its own rotation, and only a separate authority can revoke it
