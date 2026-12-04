@@ -412,8 +412,8 @@ The full boundary is [UAI_CNS_INTEGRATION_BOUNDARY.md](UAI_CNS_INTEGRATION_BOUND
 - **Bridge and adapter.** There is no adapter layer between UAI and CNS beyond those imports. `from_super_gate`
   refuses any decision that a `SuperGate` in the same process did not issue, and sends a pass that the roster does
   not confirm as a `terminal_breach`.
-- **Pin:** `cns @ git+https://github.com/wking53214/CNS.git@v4.4.0`, a tag, resolving to commit `3c33217` on
-  2026-11-29.
+- **Pin:** `cns @ git+https://github.com/wking53214/CNS.git@3c3321710eba7549bd13ee4c7e227399e4021722`, the commit of the released tag `v4.4.0`
+  (identical on 2026-12-04). Pinned by commit because a tag can be moved.
 - The Node implementation uses no CNS code.
 
 ## G. Security and integrity
