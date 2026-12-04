@@ -1911,6 +1911,160 @@
   },
   {
    "basis": "specification",
+   "class": "answer-refused",
+   "expect": {
+    "failure": "invalid_response"
+   },
+   "model": "stand-in-model",
+   "name": "anthropic-lone-surrogate-in-the-text-is-invalid_response",
+   "request": {
+    "generation_settings": {},
+    "max_output_tokens": 512,
+    "model": "stand-in-model",
+    "system_instruction": "",
+    "user_messages": [
+     "Reply with the word hello."
+    ]
+   },
+   "route": "anthropic",
+   "serve": {
+    "status": 200,
+    "text": "{\"id\": \"msg_stand_in_1\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"stand-in-model\", \"content\": [{\"type\": \"text\", \"text\": \"hel\\udc00lo\"}], \"stop_reason\": \"end_turn\", \"usage\": {\"input_tokens\": 7, \"output_tokens\": 2}}"
+   },
+   "spec": "3.3, 4.2"
+  },
+  {
+   "basis": "specification",
+   "class": "answer-refused",
+   "expect": {
+    "failure": "invalid_response"
+   },
+   "model": "stand-in-model",
+   "name": "gemini-lone-surrogate-in-the-text-is-invalid_response",
+   "request": {
+    "generation_settings": {},
+    "max_output_tokens": 512,
+    "model": "stand-in-model",
+    "system_instruction": "",
+    "user_messages": [
+     "Reply with the word hello."
+    ]
+   },
+   "route": "gemini",
+   "serve": {
+    "status": 200,
+    "text": "{\"candidates\": [{\"content\": {\"role\": \"model\", \"parts\": [{\"text\": \"hel\\ud800lo\"}]}, \"finishReason\": \"STOP\"}], \"usageMetadata\": {\"promptTokenCount\": 7, \"candidatesTokenCount\": 2}, \"modelVersion\": \"stand-in-model\", \"responseId\": \"gemini-stand-in-1\"}"
+   },
+   "spec": "3.3, 4.2"
+  },
+  {
+   "basis": "specification",
+   "class": "answer-refused",
+   "expect": {
+    "failure": "invalid_response"
+   },
+   "model": "stand-in-model",
+   "name": "openai-lone-surrogate-in-the-text-is-invalid_response",
+   "request": {
+    "generation_settings": {},
+    "max_output_tokens": 512,
+    "model": "stand-in-model",
+    "system_instruction": "",
+    "user_messages": [
+     "Reply with the word hello."
+    ]
+   },
+   "route": "openai",
+   "serve": {
+    "status": 200,
+    "text": "{\"id\": \"chatcmpl-stand-in-1\", \"object\": \"chat.completion\", \"model\": \"stand-in-model\", \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"\\udc00hello\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 7, \"completion_tokens\": 2}}"
+   },
+   "spec": "3.3, 4.2"
+  },
+  {
+   "basis": "specification",
+   "class": "answer-refused",
+   "expect": {
+    "failure": "invalid_response"
+   },
+   "model": "stand-in-model",
+   "name": "cloudflare-lone-surrogate-in-the-text-is-invalid_response",
+   "request": {
+    "generation_settings": {},
+    "max_output_tokens": 512,
+    "model": "stand-in-model",
+    "system_instruction": "",
+    "user_messages": [
+     "Reply with the word hello."
+    ]
+   },
+   "route": "cloudflare",
+   "serve": {
+    "status": 200,
+    "text": "{\"success\": true, \"errors\": [], \"messages\": [], \"result\": {\"id\": \"chatcmpl-stand-in-1\", \"object\": \"chat.completion\", \"model\": \"stand-in-model\", \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"hello\\ud800\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 7, \"completion_tokens\": 2}}}"
+   },
+   "spec": "3.3, 4.2"
+  },
+  {
+   "basis": "specification",
+   "class": "answer-refused",
+   "expect": {
+    "failure": "invalid_response"
+   },
+   "model": "stand-in-model",
+   "name": "groq-lone-surrogate-in-a-field-other-than-the-text-is-invalid_response",
+   "request": {
+    "generation_settings": {},
+    "max_output_tokens": 512,
+    "model": "stand-in-model",
+    "system_instruction": "",
+    "user_messages": [
+     "Reply with the word hello."
+    ]
+   },
+   "route": "groq",
+   "serve": {
+    "status": 200,
+    "text": "{\"id\": \"chatcmpl-stand-in-1\", \"object\": \"chat.completion\", \"model\": \"stand-in-\\ud800model\", \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"hello\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 7, \"completion_tokens\": 2}}"
+   },
+   "spec": "3.3, 4.2"
+  },
+  {
+   "basis": "specification",
+   "class": "answer",
+   "expect": {
+    "response": {
+     "completion_status": "complete",
+     "content": "\ud83d\ude00",
+     "model": "stand-in-model",
+     "provider": "openai",
+     "request_id": "chatcmpl-stand-in-1",
+     "usage": {
+      "input_tokens": 7,
+      "output_tokens": 2
+     }
+    }
+   },
+   "model": "stand-in-model",
+   "name": "openai-surrogate-pair-escape-is-returned-as-text",
+   "request": {
+    "generation_settings": {},
+    "max_output_tokens": 512,
+    "model": "stand-in-model",
+    "system_instruction": "",
+    "user_messages": [
+     "Reply with the word hello."
+    ]
+   },
+   "route": "openai",
+   "serve": {
+    "status": 200,
+    "text": "{\"id\": \"chatcmpl-stand-in-1\", \"object\": \"chat.completion\", \"model\": \"stand-in-model\", \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"\\ud83d\\ude00\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 7, \"completion_tokens\": 2}}"
+   },
+   "spec": "2.3, 3.3"
+  },
+  {
+   "basis": "specification",
    "class": "answer",
    "expect": {
     "response": {

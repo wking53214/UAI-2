@@ -2,7 +2,7 @@
 
 > **Status.** Revision 1, written 2026-12-02 from the code at commit `42ca34f`. It describes the interface as it is
 > implemented, so that someone else can implement it without reading the source. One implementation exists (Python,
-> `uai/` and `cns_interop/providers.py`). A conformance suite of 87 cases checks an implementation against this text
+> `uai/` and `cns_interop/providers.py`). A conformance suite of 93 cases checks an implementation against this text
 > ([contracts/uai2/](../../contracts/uai2/README.md)); the reference passes it. A second implementation (Node,
 > `interop/node/uai2.mjs`) was written on 2026-12-03 from this text and the suite, in an AI session run by the author,
 > without consulting the reference's source; it passes the suite too. It is separately written, by the same project,
@@ -143,7 +143,8 @@ is exactly one text answer:
 The answer body MUST be valid UTF-8 with no byte order mark. A body that is not MUST fail with
 `invalid_response`; an implementation MUST NOT replace the bytes it cannot decode and return the rest. A body in
 which one JSON object names the same key twice MUST also fail with `invalid_response`, whichever value a parser
-would keep.
+would keep, and so MUST a body in which any key or string holds a lone surrogate escape (for example `\ud800` without
+the escape that completes it), which is not Unicode text.
 
 A cut-off answer is returned with status `max_tokens`, not refused, because the profile delivers text, not a
 decision. A caller that must not act on part of an answer MUST check `completion_status`.
@@ -389,6 +390,12 @@ implementation's own tests cover it. Item 5, a path only the Python reference ha
    or two `content` fields gave an answer chosen by the parser; a parser that keeps the first value or refuses would
    have returned something else. Section 3.3 now refuses such a body with `invalid_response`, and both
    implementations do, on the decision path as well. Suite cases `<route>-answer-that-repeats-a-key-is-invalid_response`.
+13. **Settled 2026-12-04, in the text and both implementations.** Found by the same hostile-input review. A lone
+   surrogate escape in an answer's text was returned by both implementations, so the caller received a string that
+   cannot be written as UTF-8 and that some runtimes refuse to parse at all. Section 3.3 now refuses such a body with
+   `invalid_response`, wherever in it the escape is, and both implementations do, on the decision path as well. Suite
+   cases `<route>-lone-surrogate-in-the-text-is-invalid_response` and
+   `groq-lone-surrogate-in-a-field-other-than-the-text-is-invalid_response`.
 
 ### Open items for later revisions
 

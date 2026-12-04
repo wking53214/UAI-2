@@ -193,6 +193,22 @@ def build() -> Dict[str, Any]:
     for route, text in twice.items():
         add(_case(f"{route}-answer-that-repeats-a-key-is-invalid_response", "answer-refused", "3.3, 4.2", route,
                   _fail("invalid_response"), serve={"status": 200, "text": text}))
+    # Same review (D6): a lone surrogate escape (\\ud800 without its pair) is not Unicode text, so an answer that holds
+    # one, in the text or in any other string, is refused (section 3.3), never returned for the caller to trip over.
+    lone = {"anthropic": json.dumps(_anthropic()).replace('"text": "hello"', '"text": "hel\\udc00lo"'),
+            "gemini": json.dumps(_gemini()).replace('"text": "hello"', '"text": "hel\\ud800lo"'),
+            "openai": json.dumps(_chat()).replace('"content": "hello"', '"content": "\\udc00hello"'),
+            "cloudflare": json.dumps(_cf_chat()).replace('"content": "hello"', '"content": "hello\\ud800"'),
+            "groq": json.dumps(_chat()).replace('"model": "stand-in-model"', '"model": "stand-in-\\ud800model"')}
+    for route, text in lone.items():
+        where = "a-field-other-than-the-text" if route == "groq" else "the-text"
+        add(_case(f"{route}-lone-surrogate-in-{where}-is-invalid_response", "answer-refused", "3.3, 4.2", route,
+                  _fail("invalid_response"), serve={"status": 200, "text": text}))
+    # A surrogate pair written as two escapes is ordinary text (here U+1F600) and is returned, not refused.
+    add(_case("openai-surrogate-pair-escape-is-returned-as-text", "answer", "2.3, 3.3", "openai",
+              _ok("openai", content="\U0001F600"),
+              serve={"status": 200, "text": json.dumps(_chat()).replace('"content": "hello"',
+                                                                        '"content": "\\ud83d\\ude00"')}))
     add(_case("anthropic-thinking-blocks-are-skipped", "answer", "3.3", "anthropic",
               _ok("anthropic", content="the answer"),
               serve={"status": 200, "body": _anthropic([{"type": "thinking", "thinking": "reasoning", "signature": "s"},

@@ -384,6 +384,21 @@ def test_an_answer_that_repeats_a_key_is_refused_on_both_paths(provider):
         stub.close()
 
 
+@pytest.mark.parametrize("provider", ALL_ROUTES)
+def test_an_answer_that_holds_a_lone_surrogate_is_refused_on_both_paths(provider):
+    """Hostile-input review D6 (2026-12-04), UAI-2 Annex B item 13: a lone surrogate is not text, so an answer that
+    holds one is refused whether the caller wants a decision or text."""
+    body = json.dumps(envelope(provider, '{"verdict":"pass"}')).replace("verdict", "verd\\ud800ict", 1)
+    assert "\\ud800" in body
+    stub = answering(200, body.encode())
+    try:
+        for truncated_ok in (False, True):
+            with pytest.raises(Refused, match="lone surrogate"):
+                make(provider, stub.url, ProvenanceLog(), truncated_ok=truncated_ok)("hi")
+    finally:
+        stub.close()
+
+
 @pytest.mark.parametrize("provider", REPORTS_FINISH)
 def test_a_cut_off_answer_is_refused_unless_the_caller_asked_for_text_and_then_the_record_says_it_was_cut_off(provider):
     stub = answering(200, cut_off(provider))

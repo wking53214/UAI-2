@@ -265,6 +265,25 @@ def _no_duplicate_keys(pairs: List[Tuple[str, Any]]) -> Dict[str, Any]:
     return out
 
 
+def _holds_a_lone_surrogate(value: Any) -> bool:
+    """True if any key or string in a parsed answer holds an unpaired surrogate (an escape like \\ud800 alone), which is
+    not Unicode text (UAI-2 section 3.3, Annex B item 13). Walked without recursion, so depth costs no stack."""
+    todo = [value]
+    while todo:
+        item = todo.pop()
+        if isinstance(item, dict):
+            todo.extend(item.keys())
+            todo.extend(item.values())
+        elif isinstance(item, list):
+            todo.extend(item)
+        elif isinstance(item, str):
+            try:
+                item.encode("utf-8")
+            except UnicodeEncodeError:
+                return True
+    return False
+
+
 def _read_json(status: int, raw: bytes, max_bytes: int, *, detail_secrets: Optional[Tuple[str, ...]] = None) -> Dict[str, Any]:
     if len(raw) > max_bytes:
         raise _refused(f"the provider's answer is larger than {max_bytes} bytes", "response_too_large")
@@ -283,6 +302,8 @@ def _read_json(status: int, raw: bytes, max_bytes: int, *, detail_secrets: Optio
         raise _refused("the provider's answer is not JSON", "invalid_response") from None
     if not isinstance(value, dict):
         raise _refused("the provider's answer is not a JSON object", "invalid_response")
+    if _holds_a_lone_surrogate(value):
+        raise _refused("the provider's answer holds a lone surrogate, which is not text", "invalid_response")
     return value
 
 

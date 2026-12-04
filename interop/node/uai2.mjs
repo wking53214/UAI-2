@@ -139,9 +139,10 @@ const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const text = (v) => (typeof v === "string" ? v : "");
 const nonNegInt = (n) => isInt(n) && n >= 0;
 
-/** 3.3, Annex B item 12: true if any object in this JSON text, already parsed by JSON.parse, names a key twice.
- * JSON.parse keeps the last one; another parser keeps the first or refuses, so the answer would depend on the parser. */
-function repeatsAKey(text) {
+/** 3.3: what is wrong with this JSON text, already parsed by JSON.parse, or null. Annex B item 12: an object names a key
+ * twice (JSON.parse keeps the last one; another parser keeps the first or refuses, so the answer would depend on the
+ * parser). Annex B item 13: a key or string holds a lone surrogate, which is not Unicode text. */
+function textProblem(text) {
   const stack = []; // a Set of keys for each open object, null for each open array
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
@@ -152,18 +153,19 @@ function repeatsAKey(text) {
       let j = i + 1;
       while (text[j] !== "\"") j += text[j] === "\\" ? 2 : 1;
       const literal = text.slice(i, j + 1);
+      const decoded = JSON.parse(literal);
+      if (!decoded.isWellFormed()) return "the answer holds a lone surrogate, which is not text";
       i = j;
       let k = j + 1;
       while (k < text.length && " \t\n\r".includes(text[k])) k++;
       const keys = stack[stack.length - 1];
       if (keys && text[k] === ":") {
-        const key = JSON.parse(literal);
-        if (keys.has(key)) return true;
-        keys.add(key);
+        if (keys.has(decoded)) return "the answer repeats a key in one object";
+        keys.add(decoded);
       }
     }
   }
-  return false;
+  return null;
 }
 
 function usage(input, output) { // 2.2: both counts, as reported, or none
@@ -404,7 +406,8 @@ export function portableText(route, { model, key, baseUrl = null, timeoutS = nul
         let textBody;
         try { textBody = UTF8_STRICT.decode(got.bytes); } catch { fail("invalid_response", "the answer is not UTF-8"); }
         try { body = JSON.parse(textBody); } catch { fail("invalid_response", "the answer is not JSON"); }
-        if (repeatsAKey(textBody)) fail("invalid_response", "the answer repeats a key in one object");
+        const problem = textProblem(textBody);
+        if (problem) fail("invalid_response", problem);
         if (!isObj(body)) fail("invalid_response", "the answer is not a JSON object");
         read = r.read(body, got.headers);
       } catch (e) {
