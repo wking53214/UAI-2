@@ -28,7 +28,8 @@
 //   revocation list, exactly as act.py reads it: one JSON object {"refreshed_at": <ms>, "statements": [<statement>, ...]}.
 //   A revoked or rotated-away decider is refused (untrusted); a list refreshed longer ago than the maximum age is refused
 //   (unavailable); a statement that cannot be read in full, a malformed file, or a refreshed_at later than this receiver's
-//   clock stops the start (config, exit 2). UAI_PROFILE=production requires --revocations and --max-revocation-age-ms.
+//   clock stops the start (config, exit 2). UAI_PROFILE=production requires --revocations and --max-revocation-age-ms, and a
+//   --revocation-authority that is not also a decider on --trust.
 
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -139,6 +140,8 @@ function main() {
   const maxRevAge = cfg["max-revocation-age-ms"] === undefined ? null : Number(cfg["max-revocation-age-ms"]);
   if ((cfg["revocation-authority"] !== undefined || maxRevAge !== null) && !cfg.revocations) return refuseStartup(cfg, "config", "--revocation-authority and --max-revocation-age-ms belong to --revocations");
   if (maxRevAge !== null && (!Number.isSafeInteger(maxRevAge) || maxRevAge < 0)) return refuseStartup(cfg, "config", "--max-revocation-age-ms is a non-negative number of ms");
+  const revAuthorities = new Set(String(cfg["revocation-authority"] ?? "").split(",").filter(Boolean));
+  if ([...revAuthorities].some((a) => !U.isAgentId(a))) return refuseStartup(cfg, "config", "--revocation-authority names agent identities (uai:ed25519:...)");
   const policy = (shared ? ["grants", "action"] : ["grants", "grant-store", "action", "audit"]).map((k) => cfg[k]);
   if (cfg["decision-only"]) {
     if (policy.some(Boolean) || cfg["permit-ledger"]) return refuseStartup(cfg, "config", "--decision-only cannot be combined with receiver policy options");
@@ -155,6 +158,10 @@ function main() {
   // After the ledger and clock checks, as act.py, so a refusal about the database or its clock is still reported first.
   // Publishing the policy reads no job, so it needs no revocation list.
   if (PRODUCTION && cfg["publish-policy"] === undefined && (!cfg.revocations || maxRevAge === null)) return refuseStartup(cfg, "config", "the production profile does not act without a revocation list: give --revocations and --max-revocation-age-ms");
+  if (PRODUCTION && cfg["publish-policy"] === undefined) {
+    if (revAuthorities.size === 0) return refuseStartup(cfg, "config", "the production profile needs a --revocation-authority: without one, nobody but a stolen key itself can revoke it (docs/KEY_CUSTODY.md)");
+    if (cfg.trust.split(",").some((d) => revAuthorities.has(d))) return refuseStartup(cfg, "config", "a revocation authority must be a separate key from every decider on --trust: a stolen decider key must not be able to act as its own authority");
+  }
   const stdin = readFileSync(0);
   let guard;
   try {

@@ -150,7 +150,8 @@ def test_a_list_the_receiver_cannot_fully_read_stops_it_from_starting_in_both(tm
 
 
 @pytest.mark.parametrize("opts", [["--max-revocation-age-ms", "1000"], ["--revocation-authority", AUTHORITY.agent],
-                                  ["--revocations", "{f}", "--max-revocation-age-ms", "-1"]])
+                                  ["--revocations", "{f}", "--max-revocation-age-ms", "-1"],
+                                  ["--revocations", "{f}", "--revocation-authority", "not-an-identity"]])
 def test_revocation_options_that_do_not_make_sense_are_refused_at_start_in_both(tmp_path, opts):
     def s(d, impl):
         f = revocations_file(d)
@@ -180,7 +181,8 @@ def cluster():
 def revocation_args(home: Path, max_age_ms: int = HOUR) -> list:
     """Options for a receiver run with an empty, freshly refreshed list (for tests that need a production receiver to act)."""
     home.mkdir(parents=True, exist_ok=True)
-    return ["--revocations", str(revocations_file(home)), "--max-revocation-age-ms", str(max_age_ms)]
+    return ["--revocations", str(revocations_file(home)), "--max-revocation-age-ms", str(max_age_ms),
+            "--revocation-authority", AUTHORITY.agent]  # step 1.2: production also needs a separate authority
 
 
 @pytest.mark.parametrize("missing", ["both", "max age"])
@@ -202,3 +204,22 @@ def test_the_production_profile_requires_a_revocation_list_and_a_maximum_age_in_
         rc, out, err = run_receiver(impl, tmp_path / impl, [*shared_policy_args(tmp_path, pre), "--max-clock-skew-ms", "5000",
                                                            *revocation_args(tmp_path)], act_job(), cluster.dsn, env_extra=PRODUCTION)
         assert rc == 0 and out.get("permitted") is True, (impl, out, err)
+
+
+@pytest.mark.parametrize("authority,why", [(None, "--revocation-authority"), ("decider", "separate key")])
+def test_the_production_profile_requires_a_revocation_authority_that_is_not_a_decider_in_both(cluster, tmp_path, authority, why):
+    """Step 1.2 (audit finding 8): a stolen key can sign its own rotation, and only a listed authority can revoke it and
+    withdraw the successor it named. So production refuses to start with no authority, or with a decider as its own
+    authority. Checked after the ledger and clock start-up checks, before any job is read."""
+    from test_clock_trust_production import PRODUCTION, publish, run_receiver, shared_policy_args  # type: ignore[import-not-found]
+    pre = "ra_" + os.urandom(5).hex()
+    publish(cluster, tmp_path, pre)
+    opts = ["--revocations", str(revocations_file(tmp_path)), "--max-revocation-age-ms", str(HOUR)]
+    if authority == "decider":
+        opts += ["--revocation-authority", f"{AUTHORITY.agent},{DEC.agent}"]
+    seen = {}
+    for impl in ("py", "node"):
+        rc, out, _ = run_receiver(impl, tmp_path / impl, [*shared_policy_args(tmp_path, pre), "--max-clock-skew-ms", "5000", *opts],
+                                  act_job(), cluster.dsn, env_extra=PRODUCTION)
+        seen[impl] = (rc, out.get("refused", {}).get("code"), why in out.get("refused", {}).get("reason", ""))
+    assert seen["py"] == seen["node"] == (2, "config", True), seen

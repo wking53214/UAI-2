@@ -4,6 +4,12 @@ The wire format has its own version (`uai/1`) and does not change with the packa
 
 ## 0.1.0 (not yet tagged)
 
+Changed
+- Under `UAI_PROFILE=production` both receiver programs also require at least one `--revocation-authority`, and refuse one
+  that is also a decider on `--trust`: a stolen key can sign its own rotation, and only a separate authority can revoke it
+  and withdraw the successor it named (audit finding 8). Any profile refuses a `--revocation-authority` that is not an
+  agent identity.
+
 Fixed
 - The receiver programs (`interop/act.py`, `interop/node/act.mjs`) did not consult signed revocations: a decision from a
   revoked decider was permitted (shown against the Node program). Both now take `--revocations <file>` (one JSON format for

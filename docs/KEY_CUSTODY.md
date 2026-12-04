@@ -51,7 +51,8 @@ seed to the process is entirely the operator's job.
 - **The Node receiver supports revocation too** (`interop/node/revocation.test.mjs`). **TESTED.**
 - **Both receiver programs read the same signed list.** `interop/act.py` and `interop/node/act.mjs` take
   `--revocations <file>` (`{"refreshed_at": <ms>, "statements": [...]}`), `--revocation-authority` and
-  `--max-revocation-age-ms`; the production profile requires the list and the age. A list they cannot read in full stops
+  `--max-revocation-age-ms`; the production profile requires the list, the age, and at least one revocation authority
+  that is not also a decider on `--trust` (audit finding 8: without one, nobody but a stolen key itself can revoke it). A list they cannot read in full stops
   the start. **TESTED** in both languages against the same files (`cns_interop/tests/test_receiver_revocation.py`). **OPEN:**
   getting each new statement into every receiver's file, and setting `refreshed_at` only after a real refresh, is the
   operator's job.

@@ -55,7 +55,8 @@ not heard. The file is the receiver's own, so a statement in it that cannot be r
 neither the subject nor a listed authority, a malformed body), a malformed file, or a `refreshed_at` later than this
 receiver's clock stops the start (`config`, exit 2): a damaged list never reads as "nothing revoked". How statements reach the
 file is the operator's channel (docs/KEY_CUSTODY.md). Under UAI_PROFILE=production `--revocations` and
-`--max-revocation-age-ms` are REQUIRED. Without `--revocations` (the default profile only) only `--trust` is consulted.
+`--max-revocation-age-ms` are REQUIRED, and so is at least one `--revocation-authority`, which must not also be a decider on
+`--trust`: without a separate authority, nobody but a stolen key itself can revoke it. Without `--revocations` (the default profile only) only `--trust` is consulted.
 
 `--decision-only` keeps the behavior of revision 2, in which a verified decision opens the action by itself. It is NOT
 receiver-authorized, it says so on stderr, it is refused if any grants option is also given, and the production profile
@@ -79,6 +80,7 @@ from cns_interop import crypto_backend
 from cns_interop.decision import RemoteDecisionGuard
 from cns_interop.envelope import Refused, now_ms
 from cns_interop.grants import Approval, GrantStore, GrantTable, load_grants
+from cns_interop.identity import is_agent_id
 from cns_interop.ledger import FileLedger, SqliteLedger
 from cns_interop.policy_postgres import policy_digest
 from cns_interop.revocation import RevocationStore
@@ -282,6 +284,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         return _refuse_startup(cfg, "config", "--revocation-authority and --max-revocation-age-ms belong to --revocations")
     if cfg.max_revocation_age_ms is not None and cfg.max_revocation_age_ms < 0:
         return _refuse_startup(cfg, "config", "--max-revocation-age-ms is a non-negative number of ms")
+    rev_authorities = set(filter(None, (cfg.revocation_authority or "").split(",")))
+    if any(not is_agent_id(a) for a in rev_authorities):
+        return _refuse_startup(cfg, "config", "--revocation-authority names agent identities (uai:ed25519:...)")
     clock = now_ms  # this host's clock, unless the receiver asked for the database's
     try:
         decisions, permits = _ledgers(cfg)
@@ -298,6 +303,13 @@ def main(argv: Optional[List[str]] = None) -> int:
             and (not cfg.revocations or cfg.max_revocation_age_ms is None)):
         return _refuse_startup(cfg, "config", "the production profile does not act without a revocation list: give "
                                               "--revocations and --max-revocation-age-ms")
+    if crypto_backend.production() and not cfg.diagnostics and cfg.publish_policy is None:
+        if not rev_authorities:
+            return _refuse_startup(cfg, "config", "the production profile needs a --revocation-authority: without one, "
+                                                  "nobody but a stolen key itself can revoke it (docs/KEY_CUSTODY.md)")
+        if rev_authorities & set(filter(None, cfg.trust.split(","))):
+            return _refuse_startup(cfg, "config", "a revocation authority must be a separate key from every decider on "
+                                                  "--trust: a stolen decider key must not be able to act as its own authority")
     if cfg.diagnostics:
         try:
             crypto = crypto_backend.diagnostics()
