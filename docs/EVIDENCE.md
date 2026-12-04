@@ -20,6 +20,15 @@ Run everything that is not live:
 
 Last full run: CI run #187 on the default branch (`c6c1033`, the PR #46 merge, 2026-11-17): the run concluded success, which needs all four Python jobs (3.10 to 3.13) to pass tests, conformance 72 of 72 for Python and for Node, ruff and mypy. CI logs were not read for a per-version test count. A separate cloud-local run (not CI) of the same commit on 2026-11-18, Python 3.13, with real PostgreSQL 16: 1660 passed, none skipped, conformance 72 of 72 for Python and for Node. Earlier: CI run #126 on `8e721ab` (the PR #33 merge, 2026-11-17), with a cloud-local run of that commit at 1593 passed.
 
+Outside re-run, 2026-12-04 (CLAIMED, not independent review): at the owner's request, an AI assistant from another
+company (Grok) re-ran the checks on `5d938c2` (the PR #74 merge) in its own environment: Python 3.12.3 (system
+install, no virtual environment), Node v24.15.0, Linux 6.12.8 x86_64, `cns` 4.4.0 from the pin. It reported UAI-1
+72/72 and UAI-2 61/61 for both Python and Node, Node unit tests 45 of 45, `git status --porcelain` empty, and 99
+passed on a named subset of seven test files (the full suite was not run: that environment has no PostgreSQL server
+binaries). The subset's count was checked here: those seven files hold 99 tests at that commit. Its raw output was
+pasted into the owner's session and is not stored in this repository. It shows the suites and the CNS pin work outside
+the authors' environments; it is not an outside implementation or review (section 6).
+
 ## 1. The signed format (UAI-1)
 
 | Claim | Evidence | Status |
