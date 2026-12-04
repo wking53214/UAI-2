@@ -315,7 +315,8 @@ Found while writing this revision against commit `42ca34f`. None was fixed in th
 candidate for a later change. Items 3, 4, 6 and 7, where the Node implementation followed the normative text and the
 reference did not, were settled on 2026-12-04 by changing the reference to match the text; the text did not change.
 Items 3, 4 and 7 now have suite cases. Item 6 cannot be caused from outside an implementation, so each
-implementation's own tests cover it. Items 1, 2, 5 and 8 are open.
+implementation's own tests cover it. Item 5, a path only the Python reference had, was removed the same day. Items 1,
+2 and 8 are open.
 
 1. **The identity check cannot fail on the front-door path.** `Connection.model_provider()` builds every result with
    the same labels the bridge was configured with, so `identity_mismatch` is reachable only from a hand-written
@@ -334,9 +335,10 @@ implementation's own tests cover it. Items 1, 2, 5 and 8 are open.
    on every route and in both Cloudflare shapes, as Node already did. The decision path is unaffected: its strict
    reader refuses empty text as it refuses any reply that is not the expected JSON. Suite cases
    `<route>-empty-answer-is-returned` and `cloudflare-legacy-empty-answer-is-returned-as-unknown`.
-5. **A plain text result becomes `complete`.** `PortableTextProvider` accepts a provider function that returns bare
-   text and labels it `complete` without any report from the provider. Its own comment calls this a temporary path.
-   It conflicts with section 2.4 and should be removed once nothing uses it.
+5. **Settled 2026-12-04, in the reference.** `PortableTextProvider` accepted a provider function that returned bare
+   text and labelled it `complete` without any report from the provider, which section 2.4 forbids. Nothing in the
+   repository used that path except its own tests. It is removed: bare text now fails with `invalid_response`, and a
+   provider function returns a `ProviderResult` that says how the answer ended.
 6. **Settled 2026-12-04, in the reference.** An unexpected error, one that is not one of the provider module's own
    refusals, reached the caller as `provider_error` with the reason "provider completion failed", which hid what went
    wrong. It now keeps its kind: the reason is "unexpected <class name> while reading the answer", as in Node. The
