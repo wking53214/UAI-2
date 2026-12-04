@@ -29,6 +29,12 @@ binaries). The subset's count was checked here: those seven files hold 99 tests 
 pasted into the owner's session, are in `evidence/outside-reruns/2026-12-04-grok/`, each with its SHA-256. It shows the suites and the CNS pin work outside
 the authors' environments; it is not an outside implementation or review (section 6).
 
+Outside AI ambiguity review, 2026-12-04 (CLAIMED as to the review, not independent review): the same assistant was
+asked to find ambiguities in `docs/interop/UAI-2.md` from that file alone. Of its 15 findings, three (2, 3 and 11) led to
+two real differences between the Python and Node implementations, confirmed here and fixed (UAI-2 Annex B items 9 and
+10); four (4, 6, 8, 14) led to wording changes or new entries in `docs/interop/implementers/KNOWN_AMBIGUITIES.md`; and
+eight were already decided by the text. The review, its hash and the triage are in `evidence/outside-reviews/2026-12-04-grok-uai2-ambiguities/`.
+
 ## 1. The signed format (UAI-1)
 
 | Claim | Evidence | Status |
