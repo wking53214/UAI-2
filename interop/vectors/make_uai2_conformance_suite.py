@@ -220,6 +220,12 @@ def build() -> Dict[str, Any]:
                   _fail("invalid_response"), serve={"status": 200, "body": body}))
     add(_case("copilot-azure-null-error-field-beside-an-answer-is-returned", "answer", "3.3, 4.2", "copilot-azure",
               _ok("copilot-azure"), serve={"status": 200, "body": {**_chat(), "error": None}}))
+    # Same review (D8, wording): finish values are compared exactly (section 3.4), so one that differs from the table only
+    # in case or by spaces is an ending section 3.3 does not accept, not `unknown`.
+    add(_case("anthropic-finish-value-in-another-case-is-invalid_response", "answer-refused", "3.3, 3.4", "anthropic",
+              _fail("invalid_response"), serve={"status": 200, "body": _anthropic(stop="End_Turn")}))
+    add(_case("gemini-finish-value-with-spaces-is-invalid_response", "answer-refused", "3.3, 3.4", "gemini",
+              _fail("invalid_response"), serve={"status": 200, "body": _gemini(finish=" STOP ")}))
     add(_case("anthropic-thinking-blocks-are-skipped", "answer", "3.3", "anthropic",
               _ok("anthropic", content="the answer"),
               serve={"status": 200, "body": _anthropic([{"type": "thinking", "thinking": "reasoning", "signature": "s"},

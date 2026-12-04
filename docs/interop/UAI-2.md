@@ -2,7 +2,7 @@
 
 > **Status.** Revision 1, written 2026-12-02 from the code at commit `42ca34f`. It describes the interface as it is
 > implemented, so that someone else can implement it without reading the source. One implementation exists (Python,
-> `uai/` and `cns_interop/providers.py`). A conformance suite of 97 cases checks an implementation against this text
+> `uai/` and `cns_interop/providers.py`). A conformance suite of 99 cases checks an implementation against this text
 > ([contracts/uai2/](../../contracts/uai2/README.md)); the reference passes it. A second implementation (Node,
 > `interop/node/uai2.mjs`) was written on 2026-12-03 from this text and the suite, in an AI session run by the author,
 > without consulting the reference's source; it passes the suite too. It is separately written, by the same project,
@@ -157,8 +157,10 @@ decision. A caller that must not act on part of an answer MUST check `completion
 | `max_tokens` (Anthropic), `MAX_TOKENS` (Gemini), `length` (Chat Completions format) | `max_tokens` |
 | absent or empty | `unknown` |
 
-A route added later MUST say which of its finish values map to `complete` and `max_tokens`; every other value maps
-to `unknown` if the answer is accepted at all.
+Finish values are compared exactly: case, spaces and every other character count, so `End_Turn`, `end_turn` with a
+space before it, and `Stop` are not in the table. On the routes of this revision, a reported value that is not in the table is an ending
+section 3.3 does not accept, and the call fails with `invalid_response`; only a value that is absent or empty gives
+`unknown`. A route added later MUST say which of its finish values map to `complete` and `max_tokens`.
 
 ### 3.5 Routes that do not report an ending
 

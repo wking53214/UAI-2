@@ -15,6 +15,10 @@ Removed
   Breaking for any outside code that relied on the old path; nothing in this repository did.
 
 Fixed
+- UAI-2 section 3.4 (same review), wording only: finish values are compared exactly, and on this revision's
+  routes a reported value not in the table fails with `invalid_response`; only an absent or empty one is `unknown`.
+  The old sentence ("every other value maps to `unknown` if the answer is accepted at all") misled two outside reviews.
+  Both implementations already behaved this way; two new suite cases hold it.
 - UAI-2 Annex B item 14 (same review): on the Anthropic, Gemini and Chat Completions formats, a 200 whose body
   carries an `error` field that is present and not null fails with `invalid_response` in both implementations, on the
   decision path as well, even when a whole answer is beside it. Both returned such an answer as `complete`. Section
