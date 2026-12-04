@@ -34,6 +34,12 @@ implementation can produce.
 8. **Paths outside the portable profile are outside the specification.** One implementation by the authors calls
    the same provider clients with other output limits on its way to a UAI-1 decision. Nothing in UAI-2 governs that
    path. Source: UAI-2.md Annex B item 8.
+9. **The moment of the deadline is yours.** One deadline covers the whole exchange, and past it nothing read is used,
+   but an answer completed at the last moment can land on either side, by your own clock. The suite checks only that
+   a stalled call returns within the deadline plus 1.5 seconds. Source: UAI-2.md section 8 item 3; `contracts/uai2/
+   README.md`, "What is checked".
+10. **Where `latency_ms` starts and stops is not defined.** Two implementations can record different values for the
+   same exchange. The suite does not check it. Source: UAI-2.md section 7.
 
 Every Annex B item in UAI-2.md is either settled by a change or decided without one. Items 1, 2 and 8, decided
 without a change, are entries 4, 5 and 8 above.

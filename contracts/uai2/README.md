@@ -79,10 +79,10 @@ Every case also gets these checks, whatever it expects:
 
 ## What the suite covers, and what it does not
 
-61 cases: 22 answers that must be returned (a normal answer on each of the six routes, six cut-off answers, the
+78 cases: 34 answers that must be returned (a normal answer on each of the six routes, six cut-off answers, the
 legacy Cloudflare shape, skipped reasoning blocks, an empty answer on each route and in the legacy Cloudflare shape,
-and a Cloudflare edge id that is not a request id), 13 answers that must be refused, 5 HTTP status categories, 5
-transport rules, 2 key checks, and 14 request rules. 60 are decided by the
+a Cloudflare edge id that is not a request id, and an answer that reports no ending, two ways on each route), 16 answers that must be refused, 5 HTTP status categories, 5
+transport rules, 4 key checks, and 14 request rules. 77 are decided by the
 specification; one (the 262,144-byte size cap) by the reference, because revision 1 leaves the cap's value to the
 implementation.
 
@@ -90,7 +90,7 @@ Not covered:
 
 - the places in UAI-2.md Annex B that are still open, where the reference is known to differ from the text or to be
   weak. The suite does not encode the reference's behaviour there as correct, and it does not fail the reference for
-  it either; those cases are left out until the specification or the code is changed. Items 3, 4 and 7, settled on
+  it either; those cases are left out until the specification or the code is changed. Items 3, 4, 7, 9 and 10, settled on
   2026-12-04, are covered;
 - `identity_mismatch` (Annex B item 1: it cannot be reached through a route);
 - the full section 7 record (`schema`, `call_id` and the rest): the typed bridge does not expose it, so the reference

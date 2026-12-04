@@ -30,7 +30,7 @@ def test_every_uai2_annex_b_item_records_a_decision():
     text = (ROOT / "docs" / "interop" / "UAI-2.md").read_text(encoding="utf-8")
     annex = text[text.index("## Annex B"):text.index("### Open items for later revisions")]
     items = re.split(r"\n(?=\d+\. \*\*)", annex)[1:]
-    assert len(items) == 8
+    assert len(items) == 10
     for item in items:
         assert re.search(r"\*\*(Settled|Decided) 20\d\d-\d\d-\d\d", item), item[:80]
 

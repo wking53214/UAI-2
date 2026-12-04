@@ -2,7 +2,7 @@
 
 > **Status.** Revision 1, written 2026-12-02 from the code at commit `42ca34f`. It describes the interface as it is
 > implemented, so that someone else can implement it without reading the source. One implementation exists (Python,
-> `uai/` and `cns_interop/providers.py`). A conformance suite of 61 cases checks an implementation against this text
+> `uai/` and `cns_interop/providers.py`). A conformance suite of 78 cases checks an implementation against this text
 > ([contracts/uai2/](../../contracts/uai2/README.md)); the reference passes it. A second implementation (Node,
 > `interop/node/uai2.mjs`) was written on 2026-12-03 from this text and the suite, in an AI session run by the author,
 > without consulting the reference's source; it passes the suite too. It is separately written, by the same project,
@@ -156,10 +156,12 @@ to `unknown` if the answer is accepted at all.
 
 ### 3.5 Routes that do not report an ending
 
-Some routes never say why an answer ended (older Cloudflare Workers AI catalog models). On such a route an
-implementation MUST report `unknown`, never `complete`, and the caller cannot tell a cut-off answer from a whole one.
-An implementation SHOULD know which of its routes are like this and record it (the reference marks the route with
-`reports_finish=False` in `uai/connect.py`).
+Some answer formats never say why an answer ended (the older Cloudflare Workers AI answer, `{"response": text}`).
+For such an answer an implementation MUST report `unknown`, never `complete`, and the caller cannot tell a cut-off
+answer from a whole one. The rule follows the format of each answer, not the route: a route that can answer in both
+formats (Cloudflare Workers AI) reads an answer in a format that reports its ending under sections 3.3 and 3.4 (Annex
+B item 3). An implementation SHOULD know which of its routes can answer in a format like this and record it (the
+reference marks the route with `reports_finish=False` in `uai/connect.py`).
 
 ## 4. Failures
 
@@ -191,8 +193,11 @@ library or the HTTP stack raised (whose fields can hold headers, addresses or ke
 | `http_error` | the provider answered any other status outside 200 to 299 |
 | `response_too_large` | the answer was larger than the size cap (section 8) |
 | `invalid_response` | the provider answered, but not with exactly one text answer that ended acceptably (section 3.3). This includes an answer that is not JSON, a blocked or filtered answer, and a provider's refusal |
-| `provider_error` | the provider reported an unsuccessful run in its own envelope, or the implementation failed in a way it cannot place |
+| `provider_error` | the provider reported an unsuccessful run in a field its answer format defines for that (Cloudflare Workers AI's `success: false`), or the implementation failed in a way it cannot place |
 | `identity_mismatch` | the response's labels differ from the configured ones (section 5) |
+
+A status between 200 and 299 whose body carries an error object instead of an answer, on a format with no field for
+an unsuccessful run, is `invalid_response`: it is not exactly one text answer.
 
 An implementation MUST NOT invent a new category for a failure that fits one above. A new category is a change to
 this specification. A caller that meets a category it does not know MUST treat it as a failure, not a success.
@@ -299,7 +304,7 @@ limit field carries 512 in the portable profile.
 | `openai` | `openai` | `OPENAI_API_KEY` | `/v1/chat/completions`, bearer token | `model`, `messages` with one user turn, `max_tokens` | `max_tokens` | `model` | `id` | yes (`finish_reason`) |
 | `copilot-azure` (also `copilot`) | `copilot-azure-openai` | `AZURE_OPENAI_API_KEY`, plus `AZURE_OPENAI_ENDPOINT` | `<resource>/openai/deployments/<deployment>/chat/completions?api-version=2024-10-21`, header `api-key` | as `openai`, without `model` | `max_tokens` | `model` | `id` | yes (`finish_reason`) |
 | `groq` | `groq` | `GROQ_API_KEY` | `/openai/v1/chat/completions`, bearer token | as `openai` | `max_tokens` | `model` | `id` | yes (`finish_reason`) |
-| `cloudflare` | `cloudflare-workers-ai` | `CLOUDFLARE_API_TOKEN`, plus `CLOUDFLARE_ACCOUNT_ID` | `/client/v4/accounts/<account>/ai/run/<model>`, bearer token | `messages` with one user turn, `max_tokens` | `max_tokens` | `result.model` (newer models only) | `result.id`, else the `cf-ray` header | newer models only; the route is marked as not reporting |
+| `cloudflare` | `cloudflare-workers-ai` | `CLOUDFLARE_API_TOKEN`, plus `CLOUDFLARE_ACCOUNT_ID` | `/client/v4/accounts/<account>/ai/run/<model>`, bearer token | `messages` with one user turn, `max_tokens` | `max_tokens` | `result.model` (newer models only) | `result.id`, else the `cf-ray` header | in the newer Chat Completions shape (`finish_reason`); the older shape reports nothing (section 3.5), so the route is marked as not reporting |
 
 Usage counts are read from `usage.input_tokens` and `usage.output_tokens` (Anthropic), `usageMetadata.promptTokenCount`
 and `usageMetadata.candidatesTokenCount` (Gemini), and `prompt_tokens` and `completion_tokens` (the rest).
@@ -316,7 +321,7 @@ candidate for a later change. Items 3, 4, 6 and 7, where the Node implementation
 reference did not, were settled on 2026-12-04 by changing the reference to match the text; the text did not change.
 Items 3, 4 and 7 now have suite cases. Item 6 cannot be caused from outside an implementation, so each
 implementation's own tests cover it. Item 5, a path only the Python reference had, was removed the same day. Items 1,
-2 and 8 were decided the same day without a change: each records why.
+2 and 8 were decided the same day without a change: each records why. Items 9 and 10 were found by an outside AI review and settled the same day.
 
 1. **The identity check cannot fail on the front-door path.** `Connection.model_provider()` builds every result with
    the same labels the bridge was configured with, so `identity_mismatch` is reachable only from a hand-written
@@ -356,6 +361,18 @@ implementation's own tests cover it. Item 5, a path only the Python reference ha
    portable profile forces 512. The decision path is outside this specification but uses the same clients.
    **Decided 2026-12-04: kept as is, outside this specification.** The decision path reads its answer strictly as
    JSON and refuses one that reports being cut off, so a larger limit does not change what is accepted.
+9. **Settled 2026-12-04, in the reference.** Found by an outside AI review (Grok) of this text. An answer that
+   reports no ending at all (the field missing, null or empty) was failed with `invalid_response` by the reference
+   and returned with `unknown` by Node, on every route. Section 3.4 maps "absent or empty" to `unknown`, section 2.4
+   says not knowing is `unknown`, and the "any other ending the provider reports" of section 3.3 is about an ending
+   that was reported. The reference now returns such an answer with `unknown`, as Node did. The decision path still
+   refuses it. Suite cases `<route>-answer-with-no-ending-field-is-unknown` and
+   `<route>-answer-with-a-null-or-empty-ending-is-unknown`.
+10. **Settled 2026-12-04, in the reference.** Found by the same review. The reference trimmed whitespace from around a
+   key read from the environment and sent the rest; Node refused such a key. Section 8.5 decides it: a key that
+   contains whitespace is refused before any request is built, and whitespace around a key is in it. The reference no
+   longer trims. Suite cases `a-key-with-a-leading-space-is-refused-before-sending` and
+   `a-key-with-a-trailing-newline-is-refused-before-sending`.
 
 ### Open items for later revisions
 

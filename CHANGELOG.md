@@ -15,6 +15,15 @@ Removed
   Breaking for any outside code that relied on the old path; nothing in this repository did.
 
 Fixed
+- UAI-2 Annex B item 10 (same review): `uai.connect` no longer trims whitespace from around a key read from the
+  environment. Such a key is refused before any request is built, as section 8.5 says and as Node did; the error never
+  shows the key. Breaking for a deployment whose key variable ends in a newline: remove the newline. Two new suite
+  cases; the Python reference failed both. The operator tool `interop/live_providers.py` still trims a pasted key; it
+  is not the UAI-2 interface.
+- UAI-2 Annex B item 9 (found by an outside AI review, Grok, 2026-12-04): an answer that reports no ending at all
+  (missing, null or empty) is returned with `unknown` in the portable profile, as sections 2.4 and 3.4 say and as Node
+  did, instead of failing as `invalid_response`. The decision path still refuses it. Twelve new suite cases, two per
+  route; the Python reference failed all twelve, Node passed them.
 - UAI-2 Annex B item 3: on the Cloudflare Workers AI route, a newer model's answer that reports `length` is returned with
   `max_tokens` in the portable profile, as sections 3.3 and 3.4 say, instead of failing as `invalid_response`. New suite
   case; the Python reference failed it, Node passed it.
@@ -30,6 +39,11 @@ Fixed
   conformance runner can now serve response headers (`serve.headers`); new suite case.
 
 Changed
+- UAI-2 wording, no behaviour change (outside AI review, Grok, 2026-12-04): section 3.5 and Annex A say the
+  "reports no ending" rule follows each answer's format, not the route; section 4.2 says a 200 whose body is an error
+  object is `invalid_response`, and `provider_error` is for a format's own unsuccessful-run field. Both implementations
+  already behaved so; three new suite cases hold it. `KNOWN_AMBIGUITIES.md` gains the deadline's last moment and
+  where `latency_ms` is measured.
 - Under `UAI_PROFILE=production` both receiver programs also require at least one `--revocation-authority`, and refuse one
   that is also a decider on `--trust`: a stolen key can sign its own rotation, and only a separate authority can revoke it
   and withdraw the successor it named (audit finding 8). Any profile refuses a `--revocation-authority` that is not an

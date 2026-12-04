@@ -145,6 +145,34 @@ def build() -> Dict[str, Any]:
     add(_case("cloudflare-edge-id-is-never-the-request-id", "answer", "2.3, 3.4, 3.5", "cloudflare",
               _ok("cloudflare", status="unknown", request_id=None),
               serve={"status": 200, "body": _cf_legacy(), "headers": {"cf-ray": "8f0e1d2c3b4a5968-SJC"}}))
+    # Grok review 2026-12-04, decided the same day (D1): an answer that reports no ending at all (the field missing, null or
+    # empty) is returned as `unknown` on every route, per the 3.4 table and section 2.4; only a reported ending other than
+    # a normal one or the output limit fails (3.3). Two encodings per route: the field left out, and null or empty.
+    def _no_finish(body: Dict[str, Any], *path: Any) -> Dict[str, Any]:
+        node = body
+        for key in path[:-1]:
+            node = node[key]
+        del node[path[-1]]
+        return body
+    absent = {"anthropic": (_no_finish(_anthropic(), "stop_reason"), _anthropic(stop=None)),  # type: ignore[arg-type]
+              "gemini": (_no_finish(_gemini(), "candidates", 0, "finishReason"), _gemini(finish="")),
+              "openai": (_no_finish(_chat(), "choices", 0, "finish_reason"), _chat(finish=None)),  # type: ignore[arg-type]
+              "copilot-azure": (_no_finish(_chat(), "choices", 0, "finish_reason"), _chat(finish=None)),  # type: ignore[arg-type]
+              "groq": (_no_finish(_chat(), "choices", 0, "finish_reason"), _chat(finish=None)),  # type: ignore[arg-type]
+              "cloudflare": (_no_finish(_cf_chat(), "result", "choices", 0, "finish_reason"), _cf_chat(finish=None))}
+    for route, (missing, empty) in absent.items():
+        add(_case(f"{route}-answer-with-no-ending-field-is-unknown", "answer", "2.4, 3.3, 3.4", route,
+                  _ok(route, status="unknown"), serve={"status": 200, "body": missing}))
+        add(_case(f"{route}-answer-with-a-null-or-empty-ending-is-unknown", "answer", "2.4, 3.3, 3.4", route,
+                  _ok(route, status="unknown"), serve={"status": 200, "body": empty}))
+    # Grok review 2026-12-04, decided the same day (D3): a 200 whose body is an error object, on a format with no field for
+    # an unsuccessful run, is not one text answer (section 4.2), so `invalid_response`, never `provider_error`.
+    errors_in_200 = {"anthropic": {"type": "error", "error": {"type": "overloaded_error", "message": "busy"}},
+                     "gemini": {"error": {"code": 400, "message": "bad", "status": "INVALID_ARGUMENT"}},
+                     "openai": {"error": {"type": "invalid_request_error", "message": "bad"}}}
+    for route, body in errors_in_200.items():
+        add(_case(f"{route}-error-object-in-a-200-is-invalid_response", "answer-refused", "3.3, 4.2", route,
+                  _fail("invalid_response"), serve={"status": 200, "body": body}))
     add(_case("anthropic-thinking-blocks-are-skipped", "answer", "3.3", "anthropic",
               _ok("anthropic", content="the answer"),
               serve={"status": 200, "body": _anthropic([{"type": "thinking", "thinking": "reasoning", "signature": "s"},
@@ -198,6 +226,11 @@ def build() -> Dict[str, Any]:
     add(_case("a-key-with-whitespace-inside-is-refused-before-sending", "key", "8.5", "groq", CALLER, bad_key="\t"))
     add(_case("a-key-with-a-zero-width-character-is-refused-before-sending", "key", "8.5", "gemini", CALLER,
               bad_key="​"))
+    # Grok review 2026-12-04, decided the same day (D2): whitespace around a key is whitespace in it. Section 8.5 refuses
+    # it before any request is built; an implementation does not trim it away.
+    add(_case("a-key-with-a-leading-space-is-refused-before-sending", "key", "8.5", "groq", CALLER, key_prefix=" "))
+    add(_case("a-key-with-a-trailing-newline-is-refused-before-sending", "key", "8.5", "anthropic", CALLER,
+              key_suffix="\n"))
 
     # --- request rules: refused as caller errors, nothing sent (sections 2.1, 3.1, 4.1) -------------------------------
     rules = [

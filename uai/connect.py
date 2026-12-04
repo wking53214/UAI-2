@@ -126,8 +126,9 @@ class Connection:
 
 
 def _first(env: Mapping[str, str], names: Tuple[str, ...]) -> str:
-    # a pasted key often ends in a newline; anything odd inside the key is refused by the client, which never shows it
-    return next((v for v in (str(env.get(n, "")).strip() for n in names) if v), "")
+    # Taken as set, never trimmed: whitespace around a key is whitespace in it, and the client refuses it before any request
+    # is built, without showing the key (UAI-2 section 8.5; Annex B item 10). A pasted key often ends in a newline.
+    return next((v for v in (str(env.get(n, "")) for n in names) if v), "")
 
 
 def connect(provider: str, model: str, *, environ: Optional[Mapping[str, str]] = None, log: Optional[ProvenanceLog] = None,

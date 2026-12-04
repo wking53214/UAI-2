@@ -341,6 +341,33 @@ def cut_off(provider):
 REPORTS_FINISH = [p for p in ALL_ROUTES if p != "cloudflare"]
 
 
+def no_ending(provider, how):
+    out = envelope(provider, '{"verdict":"pass"}')
+    where, key = ((out, "stop_reason") if provider == "anthropic" else (out["candidates"][0], "finishReason")
+                  if provider == "gemini" else (out["choices"][0], "finish_reason"))
+    if how == "missing":
+        where.pop(key, None)
+    else:
+        where[key] = None
+    return json.dumps(out).encode()
+
+
+@pytest.mark.parametrize("how", ["missing", "null"])
+@pytest.mark.parametrize("provider", REPORTS_FINISH)
+def test_an_answer_that_reports_no_ending_is_refused_on_the_decision_path_and_returned_as_text_only_when_asked(provider, how):
+    """Grok review D1 (2026-12-04): UAI-2 section 3.4 makes such an answer `unknown` for a text caller; a decision still
+    refuses it, as it refuses a cut-off one."""
+    stub = answering(200, no_ending(provider, how))
+    try:
+        with pytest.raises(Refused, match="did not (end|finish) normally"):
+            make(provider, stub.url, ProvenanceLog())("hi")                      # the default, and the only mode a decision uses
+        log = ProvenanceLog()
+        assert make(provider, stub.url, log, truncated_ok=True)("hi") == '{"verdict":"pass"}'
+        assert log.records[0].finish_reason == ""                                # no ending reads as no ending, never "None"
+    finally:
+        stub.close()
+
+
 @pytest.mark.parametrize("provider", REPORTS_FINISH)
 def test_a_cut_off_answer_is_refused_unless_the_caller_asked_for_text_and_then_the_record_says_it_was_cut_off(provider):
     stub = answering(200, cut_off(provider))
