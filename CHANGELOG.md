@@ -11,6 +11,9 @@ Fixed
 - UAI-2 Annex B item 4: on the Cloudflare Workers AI route, an empty answer is returned, in either answer shape, as on
   every other route (section 2.3: `content` MAY be empty), instead of failing as `invalid_response`. Seven new suite
   cases, one per route plus the older Cloudflare shape; the Python reference failed the two Cloudflare ones.
+- UAI-2 Annex B item 6: an unexpected error in the Python bridge keeps its kind in the reason ("unexpected KeyError while
+  reading the answer") instead of the bare "provider completion failed", as Node does. The message is still never
+  copied.
 
 Changed
 - Under `UAI_PROFILE=production` both receiver programs also require at least one `--revocation-authority`, and refuse one

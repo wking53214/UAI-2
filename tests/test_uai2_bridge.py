@@ -92,6 +92,18 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(caught.exception.category, "rate_limit")
         self.assertEqual(caught.exception.reason, "provider rate limit")
 
+    def test_an_unexpected_error_keeps_its_kind_but_never_its_message(self):
+        # UAI-2 Annex B item 6: the class name is kept; the message, which could hold a key, is not
+        def fail(prompt, limit):
+            raise KeyError("sk-secret-in-a-message")
+
+        with self.assertRaises(ProviderExecutionError) as caught:
+            self.make_provider(fail).generate(request())
+
+        self.assertEqual(caught.exception.category, "provider_error")
+        self.assertEqual(caught.exception.reason, "unexpected KeyError while reading the answer")
+        self.assertNotIn("sk-secret", str(caught.exception))
+
     def test_non_text_response_rejected(self):
         with self.assertRaises(ProviderExecutionError) as caught:
             self.make_provider(lambda prompt, limit: {"text": "not plain text"}).generate(

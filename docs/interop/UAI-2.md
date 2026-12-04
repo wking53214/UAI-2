@@ -337,9 +337,11 @@ none of these, so the two implementations can differ there and both pass.
 5. **A plain text result becomes `complete`.** `PortableTextProvider` accepts a provider function that returns bare
    text and labels it `complete` without any report from the provider. Its own comment calls this a temporary path.
    It conflicts with section 2.4 and should be removed once nothing uses it.
-6. **An unexpected error loses its kind.** An error that is not one of the provider module's own refusals reaches the
-   caller as `provider_error` with the reason "provider completion failed". That is safe, but it hides what went
-   wrong.
+6. **Settled 2026-12-04, in the reference.** An unexpected error, one that is not one of the provider module's own
+   refusals, reached the caller as `provider_error` with the reason "provider completion failed", which hid what went
+   wrong. It now keeps its kind: the reason is "unexpected <class name> while reading the answer", as in Node. The
+   error's message is still never copied, since it could hold anything, a key included. The suite cannot cause such an
+   error from outside an implementation, so each implementation's own tests check it.
 7. **The request id can be an edge id.** When a provider answers through Cloudflare's edge and its body carries no
    id, `request_id` holds the `cf-ray` header. It names the edge exchange, not the provider's own request.
 8. **The decision path uses different output limits.** `Connection.complete`, used on the way to a UAI-1 decision,
