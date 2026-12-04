@@ -21,7 +21,9 @@ Exit status 0 means every case that applies to your adapter passed. The runner u
 
 The Python reference's adapter is `interop/conformance/uai2_reference_adapter.py`. The Node implementation's
 (`interop/node/uai2.mjs`, written from the specification and this suite) is `interop/node/uai2_conformance_adapter.mjs`.
-Both pass every case.
+Both pass every case. The Python reference refuses the `openai` and `copilot-azure` routes unless the caller opts in,
+because neither has been called against the real service; its adapter opts in so the suite can test both against the
+stand-in. That refusal is the reference's policy, not a rule of the interface.
 
 ## The adapter protocol
 

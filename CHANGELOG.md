@@ -8,6 +8,9 @@ Fixed
 - A compromised key could sign its own revoke or rotate dated far in the future before the authority's real revoke arrived, and the key stayed trusted until that date (Python and Node receivers). The earliest effective time any valid statement gives now wins, in either arrival order.
 
 Added
+- `uai.connect` and `uai.from_env` refuse the OpenAI and Azure OpenAI routes (and `copilot`) unless the caller passes
+  `allow_untested=True`, because neither has been called against the real service. `uai.UNTESTED` names the set. Rebuilt
+  from the unmerged 2026-11-17 branch `claude/uai2-untested-routes`.
 - `docs/interop/UAI-2.md`, revision 1: the first written specification of the provider-neutral interface (request,
   response, portable text profile, failure categories, the `uai.provenance.v1` record, transport and key rules).
   Written from the code; its Annex B lists eight places where the reference differs or is weak. No code changed.

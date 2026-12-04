@@ -245,8 +245,8 @@ Routes in the module, and their status:
 | `gemini_complete` | Google Gemini `generateContent` | `gemini` | `x-goog-api-key` | none sent | yes; rows in `2026-11-11-raw/`, `2026-11-13-free-panel/`, `2026-11-13-live-signing/` |
 | `groq_complete` | Groq (Chat Completions format) | `groq` | `authorization: Bearer` | 512 | yes; several folders |
 | `cloudflare_complete` | Cloudflare Workers AI | `cloudflare` | `authorization: Bearer` | 512 | yes; several folders |
-| `openai_complete` | OpenAI Chat Completions | `openai` | `authorization: Bearer` | 512 | **no** |
-| `copilot_complete`, route `azure-openai` | Azure OpenAI deployment | `copilot-azure`, and `copilot` as an alias | `api-key` | 512 | **no** |
+| `openai_complete` | OpenAI Chat Completions | `openai`, only with `allow_untested=True` | `authorization: Bearer` | 512 | **no** |
+| `copilot_complete`, route `azure-openai` | Azure OpenAI deployment | `copilot-azure`, and `copilot` as an alias, only with `allow_untested=True` | `api-key` | 512 | **no** |
 | `copilot_complete`, route `github-models` | GitHub Models | not offered | `authorization: Bearer` | 512 | no; the service was retired by GitHub on 2026-07-30 |
 | `openrouter_complete` | OpenRouter (Chat Completions format) | not offered | `authorization: Bearer` | 512 | yes: `evidence/live-runs/2026-11-17-openrouter-adapter/` (1 of 2 calls valid) and as a juror in `2026-11-17-jury-current-prompt/` (23 rows) |
 
@@ -612,8 +612,8 @@ Limitations:
 3. The conformance suite covers the receive operation only.
 4. The provider interface has a specification written from its one implementation and a conformance suite that
    only that implementation has run, and works through one narrow profile.
-5. Two of the six front-door routes (OpenAI, Azure OpenAI) have never been called against the real service, and no
-   live run has gone through `uai.connect`, the typed bridge or the `provider-call` record (section C).
+5. Two of the six front-door routes (OpenAI, Azure OpenAI) have never been called against the real service, so
+   `uai.connect` refuses them unless the caller passes `allow_untested=True`; and no live run has gone through `uai.connect`, the typed bridge or the `provider-call` record (section C).
 6. Every test and soak ran on one machine. Nothing has been shown across hosts on a real network.
 7. Live evidence is a set of small, internal runs on synthetic documents. They are snapshots, not rates.
 8. The provider-call record is the decider's own statement.
