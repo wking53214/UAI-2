@@ -22,6 +22,8 @@ disagreement is the most useful thing you can do: each is either a bug in yours,
 | `contracts/uai-vectors.json`, `contracts/digest-vectors.json` | signed envelopes and the canonical digest answer key |
 | `docs/interop/SECURITY_PROFILES.md` | crypto and transport profiles, and what each does not give |
 | `docs/interop/implementers/DISAGREEMENT_REPORT.md` | a template for reporting where your implementation and the suite or the text disagree |
+| `docs/interop/implementers/KNOWN_AMBIGUITIES.md` | what the specifications leave open and what the suites cannot check. Read it before you start |
+| `reproduce.py` (at the top of the kit) | checks every kit file against the manifest, runs the suite against your adapter, and writes a report you can send back |
 | `contracts/uai1/build_kit.py` | builds a zip of everything above with a SHA-256 manifest and **no implementation source** (`python contracts/uai1/build_kit.py --out uai1-kit.zip`); hand that to a team that should work from the documents alone |
 | `interop/conformance/reference_adapter.py`, `interop/node/conformance_adapter.mjs` | two example adapters (about 30 lines each). **Not in the kit**: they sit on the shipped implementations |
 

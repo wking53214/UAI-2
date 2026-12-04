@@ -212,9 +212,11 @@ the conformance suite, and reproduce the result?
 To hand a team the documents and nothing else:
 
     python contracts/uai1/build_kit.py --out uai1-kit.zip
+    python contracts/uai1/build_kit.py --kit uai2 --out uai2-kit.zip
 
-The kit holds the specification, schema, error registry, vectors, the suite and its runner, and no implementation
-source. Then:
+The UAI-1 kit holds the specification, schema, error registry, vectors, the suite and its runner, and no implementation
+source. The UAI-2 kit holds the provider-interface specification, its suite and runner. Each also holds a list of known
+ambiguities and `reproduce.py`, which checks the kit's files and runs its suite against an adapter in one step. Then:
 
     python contracts/uai1/run_conformance.py --cmd "<your adapter command>"
 

@@ -4,6 +4,11 @@ The wire format has its own version (`uai/1`) and does not change with the packa
 
 ## 0.1.0 (not yet tagged)
 
+Added
+- A UAI-2 implementer kit (`python contracts/uai1/build_kit.py --kit uai2`), built like the UAI-1 kit: documents only,
+  no implementation source, identical bytes on every build. Both kits now hold `KNOWN_AMBIGUITIES.md` and
+  `reproduce.py`, which checks the kit against its manifest and runs its suite against an adapter, writing a report.
+
 Removed
 - UAI-2 Annex B item 5: `PortableTextProvider` no longer accepts bare text from a provider function and labels it
   `complete`, which section 2.4 forbids. Such a result now fails with `invalid_response`; return a `ProviderResult`.
