@@ -5,6 +5,11 @@ The wire format has its own version (`uai/1`) and does not change with the packa
 ## 0.1.0 (not yet tagged)
 
 Fixed
+- The receiver programs (`interop/act.py`, `interop/node/act.mjs`) did not consult signed revocations: a decision from a
+  revoked decider was permitted (shown against the Node program). Both now take `--revocations <file>` (one JSON format for
+  both), `--revocation-authority` and `--max-revocation-age-ms`, refuse a revoked or rotated-away decider (`untrusted`) and
+  a stale list (`unavailable`), and refuse to start on a list they cannot read in full. `UAI_PROFILE=production` now
+  requires `--revocations` and `--max-revocation-age-ms`. Without the options (default profile) behaviour is unchanged.
 - A compromised key could sign its own revoke or rotate dated far in the future before the authority's real revoke arrived, and the key stayed trusted until that date (Python and Node receivers). The earliest effective time any valid statement gives now wins, in either arrival order.
 
 Added

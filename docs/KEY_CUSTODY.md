@@ -49,6 +49,12 @@ seed to the process is entirely the operator's job.
   unless the receiver sets it.
 - **An unreadable store is "unavailable", never "empty".** **TESTED** (`::test_an_unreadable_store_is_unavailable_not_empty`).
 - **The Node receiver supports revocation too** (`interop/node/revocation.test.mjs`). **TESTED.**
+- **Both receiver programs read the same signed list.** `interop/act.py` and `interop/node/act.mjs` take
+  `--revocations <file>` (`{"refreshed_at": <ms>, "statements": [...]}`), `--revocation-authority` and
+  `--max-revocation-age-ms`; the production profile requires the list and the age. A list they cannot read in full stops
+  the start. **TESTED** in both languages against the same files (`cns_interop/tests/test_receiver_revocation.py`). **OPEN:**
+  getting each new statement into every receiver's file, and setting `refreshed_at` only after a real refresh, is the
+  operator's job.
 
 ### Why rotation alone is not compromise recovery (SIMULATED)
 

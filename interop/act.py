@@ -10,6 +10,7 @@ command line and files, never from the job:
                           [--ledger-backend postgres --ledger-dsn-env <ENV VAR> [--require-sync-replication]
                            [--max-clock-skew-ms <ms>]]
                           [--policy-backend postgres [--publish-policy <version>]]  [--diagnostics]
+                          [--revocations <file> [--revocation-authority <identity>[,...]] [--max-revocation-age-ms <ms>]]
 
 The job comes on stdin, one JSON object, and can only narrow what is accepted, never widen it:
 
@@ -45,6 +46,17 @@ every receiver host, and refuses to start if this host's grants file is not the 
 (`--publish-policy <next version>` publishes it and exits; two operators cannot both publish the same version). Then
 `--grant-store` and `--audit` are not given. The production profile requires it.
 
+REVOCATION. `--revocations <file>` is this receiver's list of signed revocation statements, one JSON object, exactly
+{"refreshed_at": <ms>, "statements": [<signed revocation statement>, ...]}, the same format interop/node/act.mjs reads. A
+decider revoked there (by its own key, or by an identity named on `--revocation-authority`) is refused (`untrusted`), and so
+is a key that rotated itself away (`cns_interop/revocation.py`). With `--max-revocation-age-ms`, a list whose `refreshed_at`
+is older than that when the decision is judged is refused (`unavailable`): this receiver cannot rule out a revocation it has
+not heard. The file is the receiver's own, so a statement in it that cannot be read in full (bad signature, a signer that is
+neither the subject nor a listed authority, a malformed body), a malformed file, or a `refreshed_at` later than this
+receiver's clock stops the start (`config`, exit 2): a damaged list never reads as "nothing revoked". How statements reach the
+file is the operator's channel (docs/KEY_CUSTODY.md). Under UAI_PROFILE=production `--revocations` and
+`--max-revocation-age-ms` are REQUIRED. Without `--revocations` (the default profile only) only `--trust` is consulted.
+
 `--decision-only` keeps the behavior of revision 2, in which a verified decision opens the action by itself. It is NOT
 receiver-authorized, it says so on stderr, it is refused if any grants option is also given, and the production profile
 refuses it. Without either set of
@@ -54,9 +66,12 @@ options this program refuses to start (exit 2): there is no silent default that 
 from __future__ import annotations
 
 import argparse
+import atexit
 import json
 import os
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any, List, Optional, Tuple
 
@@ -66,6 +81,7 @@ from cns_interop.envelope import Refused, now_ms
 from cns_interop.grants import Approval, GrantStore, GrantTable, load_grants
 from cns_interop.ledger import FileLedger, SqliteLedger
 from cns_interop.policy_postgres import policy_digest
+from cns_interop.revocation import RevocationStore
 from cns_interop.trust import TrustPolicy
 from cns_interop.wire import loads
 
@@ -171,6 +187,35 @@ def _ledgers(cfg: argparse.Namespace) -> Tuple[object, object]:
     return cls(cfg.ledger), permits
 
 
+def _revocations(cfg: argparse.Namespace, now: int) -> Optional[RevocationStore]:
+    """The receiver's revocation list, read in full or not at all (ValueError, so the start is refused as `config`). The
+    statements go through the tested store (`RevocationStore.accept`) in a private SQLite file that lasts for this run."""
+    if not cfg.revocations:
+        return None
+    try:
+        doc = loads(Path(cfg.revocations).read_text(encoding="utf-8"))
+    except Refused as exc:
+        raise ValueError(f"the revocations file is not strict JSON ({exc.code}: {exc.reason})") from None
+    at = doc.get("refreshed_at") if isinstance(doc, dict) else None
+    if (not isinstance(doc, dict) or set(doc) != {"refreshed_at", "statements"} or type(at) is not int or at < 0
+            or not isinstance(doc["statements"], list)):
+        raise ValueError("a revocations file is exactly refreshed_at (ms) and statements (a list of signed revocation statements)")
+    if at > now:
+        raise ValueError("the revocations file says it was refreshed later than this receiver's clock")
+    work = tempfile.mkdtemp(prefix="uai-revocations-")
+    atexit.register(shutil.rmtree, work, True)
+    store = RevocationStore(Path(work) / "revocations.db")
+    authorities = tuple(filter(None, (cfg.revocation_authority or "").split(",")))
+    for i, wire in enumerate(doc["statements"]):
+        try:
+            store.accept(wire, authorities=authorities, now=now)
+        except Refused as exc:
+            raise ValueError(f"statement {i} in the revocations file was refused ({exc.code}: {exc.reason}); this receiver "
+                             "does not start on a list it cannot read in full") from None
+    store.mark_fresh(at)
+    return store
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     p = argparse.ArgumentParser(description="act once on a remote UAI-1 decision, under the receiver's own policy")
     p.add_argument("--acting-for", required=True)
@@ -200,6 +245,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--lease-ms", type=int, default=30_000, help="how long a decision is leased while permission is checked")
     p.add_argument("--decision-only", action="store_true",
                    help="revision 2 behavior: a verified decision opens the action by itself (NOT receiver-authorized)")
+    p.add_argument("--revocations", help="this receiver's signed revocation list ({\"refreshed_at\": ms, \"statements\": [...]})")
+    p.add_argument("--revocation-authority", help="comma-separated identities that may revoke another identity here")
+    p.add_argument("--max-revocation-age-ms", type=int, metavar="MS",
+                   help="refuse (unavailable) when the revocation list was refreshed longer ago than MS")
     cfg = p.parse_args(argv)
     shared_policy = cfg.policy_backend == "postgres"
     if shared_policy and (cfg.grant_store or cfg.audit):
@@ -229,6 +278,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         return _refuse_startup(cfg, "config", "the production profile judges message lifetimes by the ledger database's "
                                               "clock: give --max-clock-skew-ms (strictly below the ledger's 120000 ms "
                                               "retention window)")
+    if (cfg.revocation_authority or cfg.max_revocation_age_ms is not None) and not cfg.revocations:
+        return _refuse_startup(cfg, "config", "--revocation-authority and --max-revocation-age-ms belong to --revocations")
+    if cfg.max_revocation_age_ms is not None and cfg.max_revocation_age_ms < 0:
+        return _refuse_startup(cfg, "config", "--max-revocation-age-ms is a non-negative number of ms")
     clock = now_ms  # this host's clock, unless the receiver asked for the database's
     try:
         decisions, permits = _ledgers(cfg)
@@ -240,6 +293,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         return _refuse_startup(cfg, "config", str(exc))
     except Refused as exc:
         return _refuse_startup(cfg, exc.code, exc.reason)
+    # After the ledger and clock checks, so a refusal about the database or its clock is still reported first.
+    if (crypto_backend.production() and not cfg.diagnostics and cfg.publish_policy is None  # neither reads a job
+            and (not cfg.revocations or cfg.max_revocation_age_ms is None)):
+        return _refuse_startup(cfg, "config", "the production profile does not act without a revocation list: give "
+                                              "--revocations and --max-revocation-age-ms")
     if cfg.diagnostics:
         try:
             crypto = crypto_backend.diagnostics()
@@ -271,7 +329,9 @@ def main(argv: Optional[List[str]] = None) -> int:
                                audit_sink=sink, **extra)
         guard = RemoteDecisionGuard(_identity_and_digest, acting_for=cfg.acting_for,
                                     capability=(cfg.capability, cfg.capability_version),
-                                    trust=TrustPolicy(pinned=frozenset(filter(None, cfg.trust.split(",")))),
+                                    trust=TrustPolicy(pinned=frozenset(filter(None, cfg.trust.split(","))),
+                                                      revocations=_revocations(cfg, int(clock())),
+                                                      max_staleness_ms=cfg.max_revocation_age_ms),
                                     ledger=decisions, grants=table,
                                     clock=_AuditedClock(clock, cfg) if hasattr(clock, "sync") else clock,
                                     action=None if cfg.decision_only else cfg.action)

@@ -99,8 +99,9 @@ def test_python_production_requires_the_clock_check_and_acts_with_it(cluster, tm
     publish(cluster, tmp_path, pre)
     without = run_receiver("py", tmp_path, shared_policy_args(tmp_path, pre), act_job(), cluster.dsn, env_extra=PRODUCTION)
     assert refused(without) == (2, "config") and "--max-clock-skew-ms" in without[1]["refused"]["reason"]
-    with_flag = run_receiver("py", tmp_path, [*shared_policy_args(tmp_path, pre), "--max-clock-skew-ms", "5000"], act_job(),
-                             cluster.dsn, env_extra=PRODUCTION)
+    from test_receiver_revocation import revocation_args  # type: ignore[import-not-found]  # production also needs a revocation list (2026-12-04)
+    with_flag = run_receiver("py", tmp_path, [*shared_policy_args(tmp_path, pre), "--max-clock-skew-ms", "5000",
+                                              *revocation_args(tmp_path)], act_job(), cluster.dsn, env_extra=PRODUCTION)
     assert with_flag[0] == 0 and with_flag[1]["permitted"] is True, with_flag
     skewed = run_receiver("py", tmp_path, [*shared_policy_args(tmp_path, pre), "--max-clock-skew-ms", "5000"], act_job(),
                           cluster.dsn, env_extra=PRODUCTION, shift_ms=-HOUR)
