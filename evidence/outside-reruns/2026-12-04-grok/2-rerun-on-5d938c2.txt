@@ -1,0 +1,39 @@
+**Branch note:** `claude/uai2-branch-cleanup-pa448f` no longer exists as a remote branch. It was **merged into `main`** (PR #74). Current `main` tip *is* that merge.
+
+### Environment
+```
+HEAD: 5d938c210462a35b3623ff14978306321d10aa80
+Python 3.12.3
+Node v24.15.0
+Linux … x86_64
+cns 4.4.0
+```
+
+(venv creation failed in this sandbox due to symlink restrictions on `lib64`; installed editable into the system Python instead.)
+
+### Conformance suites -- all green
+
+| Suite | Result |
+|-------|--------|
+| UAI-1 Python | **72/72 passed** |
+| UAI-1 Node | **72/72 passed** |
+| UAI-2 Python | **61/61 passed** |
+| UAI-2 Node | **61/61 passed** |
+
+(UAI-2 suite grew from 52 → 61 cases on this merge; still fully green.)
+
+### Node tests
+```
+45 pass, 0 fail
+```
+
+### `pytest`
+A large fraction of the suite **requires real PostgreSQL server binaries** (`initdb` / `pg_ctl`). This environment does not have them, so those tests error at setup with:
+
+> `AssertionError: PostgreSQL server binaries are not installed (need initdb and pg_ctl)`
+
+Core non-Postgres tests (envelope, Ed25519, grants, protocol, adapter, UAI-2 bridge, etc.) pass. The official conformance harnesses (the strongest signal) are clean in both languages.
+
+**Bottom line on this commit:** protocol + provider interface + dual implementations are solid. Full CI green requires PostgreSQL installed the way the GitHub Actions workflow does it.
+
+Linux hds-n77ym0cnd8ua 6.12.8 #1 SMP Tue Dec  1 22:22:54 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux

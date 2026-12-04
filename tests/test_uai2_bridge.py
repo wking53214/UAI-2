@@ -10,10 +10,16 @@ from uai2_bridge import (
     PORTABLE_MAX_OUTPUT_TOKENS,
     PortableTextProvider,
     ProviderExecutionError,
+    ProviderResult,
 )
 
 
 MODEL = "test-model"
+
+
+def answer(content="common response"):
+    return ProviderResult(content=content, provider="test-provider", model=MODEL,
+                          completion_status=CompletionStatus.COMPLETE)
 
 
 def request(**changes):
@@ -31,7 +37,7 @@ def request(**changes):
 class BridgeTests(unittest.TestCase):
     def make_provider(self, complete=None, **kwargs):
         return PortableTextProvider(
-            complete or (lambda prompt, limit: "common response"),
+            complete or (lambda prompt, limit: answer()),
             "test-provider",
             MODEL,
             **kwargs,
@@ -50,7 +56,7 @@ class BridgeTests(unittest.TestCase):
 
     def test_only_one_user_message_is_passed(self):
         received = []
-        provider = self.make_provider(lambda prompt, limit: received.append((prompt, limit)) or "ok")
+        provider = self.make_provider(lambda prompt, limit: received.append((prompt, limit)) or answer("ok"))
         provider.generate(request())
         self.assertEqual(received, [("hello provider", 512)])
 
@@ -111,10 +117,16 @@ class BridgeTests(unittest.TestCase):
             )
         self.assertEqual(caught.exception.category, "invalid_response")
 
+    def test_bare_text_is_refused_never_labelled_complete(self):
+        # UAI-2 section 2.4, Annex B item 5: text alone says nothing about how the answer ended
+        with self.assertRaises(ProviderExecutionError) as caught:
+            self.make_provider(lambda prompt, limit: "plain text").generate(request())
+        self.assertEqual(caught.exception.category, "invalid_response")
+
     def test_token_limit_is_forwarded_to_provider(self):
         received = []
         provider = self.make_provider(
-            lambda prompt, limit: received.append(limit) or "ok"
+            lambda prompt, limit: received.append(limit) or answer("ok")
         )
         provider.generate(request())
         self.assertEqual(received, [512])

@@ -4,6 +4,16 @@ The wire format has its own version (`uai/1`) and does not change with the packa
 
 ## 0.1.0 (not yet tagged)
 
+Added
+- A UAI-2 implementer kit (`python contracts/uai1/build_kit.py --kit uai2`), built like the UAI-1 kit: documents only,
+  no implementation source, identical bytes on every build. Both kits now hold `KNOWN_AMBIGUITIES.md` and
+  `reproduce.py`, which checks the kit against its manifest and runs its suite against an adapter, writing a report.
+
+Removed
+- UAI-2 Annex B item 5: `PortableTextProvider` no longer accepts bare text from a provider function and labels it
+  `complete`, which section 2.4 forbids. Such a result now fails with `invalid_response`; return a `ProviderResult`.
+  Breaking for any outside code that relied on the old path; nothing in this repository did.
+
 Fixed
 - UAI-2 Annex B item 3: on the Cloudflare Workers AI route, a newer model's answer that reports `length` is returned with
   `max_tokens` in the portable profile, as sections 3.3 and 3.4 say, instead of failing as `invalid_response`. New suite

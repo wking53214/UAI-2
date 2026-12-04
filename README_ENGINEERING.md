@@ -483,7 +483,8 @@ These are the commands CI runs ([.github/workflows/ci.yml](.github/workflows/ci.
 | `python interop/demo.py` | exit 0: both directions, replay and tamper refused |
 | `python interop/examples/quickstart.py` | exit 0 |
 | `python interop/examples/uai_quickstart.py groq <model>` with no key | prints `NOT EXECUTED`, exit 3 |
-| `python contracts/uai1/build_kit.py --out <file>` | 12 files, no implementation source |
+| `python contracts/uai1/build_kit.py --out <file>` | 14 files, no implementation source |
+| `python contracts/uai1/build_kit.py --kit uai2 --out <file>` | 9 files, no implementation source |
 | `python interop/live_signing.py --recheck evidence/live-runs/2026-11-13-live-signing/live-signing.jsonl` | 40 of 40 accepted by Python and by Node |
 
 One difference from the CI recipe: CNS was installed from a local copy of the `v4.0.0` tag, and the suite was run
@@ -524,9 +525,12 @@ The aim is an implementation written without reading `cns_interop/` or `interop/
 python contracts/uai1/build_kit.py --out uai1-kit.zip
 ```
 
-The kit has twelve files and no implementation source: the specification, the security profiles, the implementer
-guide, a disagreement report template, the schema, the error registry, the conformance suite and its runner, the two
-vector files, a kit README and a SHA-256 manifest. Give a team the kit, not the repository.
+The kit has fourteen files and no implementation source: the specification, the security profiles, the implementer
+guide, a disagreement report template, the known-ambiguities list, the schema, the error registry, the conformance
+suite and its runner, the two vector files, `reproduce.py`, a kit README and a SHA-256 manifest. Give a team the kit,
+not the repository. `--kit uai2` builds the same for UAI-2 (nine files). In either kit, `python reproduce.py --cmd
+"<adapter>" --out report.json` checks every file against the manifest and runs the suite, and the report names the
+exact kit by the manifest's SHA-256.
 
 ### I2. Which text is normative
 

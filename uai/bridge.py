@@ -89,20 +89,12 @@ class PortableTextProvider:
                 reason = f"unexpected {type(exc).__name__} while reading the answer"
             raise ProviderExecutionError(category[:80], reason[:200]) from None
 
-        # Temporary compatibility path for existing text-only callables.
-        # New provider adapters must return ProviderResult.
-        if isinstance(result, str):
-            result = ProviderResult(
-                content=result,
-                provider=self._provider,
-                model=self._model,
-                completion_status=CompletionStatus.COMPLETE,
-            )
-
+        # Bare text is refused (UAI-2 section 2.4, Annex B item 5): it would have to be labelled complete without any
+        # report from the provider. A provider function returns a ProviderResult that says how the answer ended.
         if not isinstance(result, ProviderResult):
             raise ProviderExecutionError(
                 "invalid_response",
-                "provider returned neither text nor ProviderResult",
+                "provider did not return a ProviderResult",
             )
 
         if result.provider != self._provider or result.model != self._model:
