@@ -1,0 +1,31 @@
+**Yes -- the core works.**
+
+I installed it and exercised the main paths. Here's the concrete evidence:
+
+### What works
+
+| Check | Result |
+|-------|--------|
+| Install (`pip install -e ".[dev]"` + pinned CNS dependency) | Succeeds |
+| Imports (`uai`, `cns_interop`) | Clean |
+| **UAI-1 conformance** (Python reference) | **72/72 passed** |
+| **UAI-1 conformance** (Node) | **72/72 passed** |
+| **UAI-2 conformance** (Python) | **52/52 passed** |
+| **UAI-2 conformance** (Node) | **52/52 passed** |
+| Core unit tests (envelope, Ed25519, crypto backend, grants, protocol, UAI-2 bridge) | All green |
+
+Both language implementations of the signed decision protocol and the provider-neutral interface pass their full official conformance suites with zero failures.
+
+### What does *not* run here (expected)
+
+- **PostgreSQL ledger tests** -- need real `initdb`/`pg_ctl` binaries (the suite starts throwaway clusters; no mocks). Without them those tests correctly error.
+- **Live provider calls** -- require real API keys (`GROQ_API_KEY`, etc.). The design deliberately refuses to send anything until a key is present and correctly refuses plain HTTP / redirects.
+- Some provider-layer tests intentionally probe timeouts and connection failures, so they are slow by design.
+
+### Status per the repo itself
+
+- Version **0.1.0**, untagged.
+- Explicitly framed as a **reference design**, not a production system.
+- Fail-closed by default, model never holds authority/keys, decisions are independently verifiable.
+
+**Bottom line:** The protocol machinery, signatures, envelopes, grants, dual implementations (Python + Node), and the provider abstraction all function as documented. The conformance suites are the strongest signal, and they are clean.
