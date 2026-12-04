@@ -2,7 +2,7 @@
 
 > **Status.** Revision 1, written 2026-12-02 from the code at commit `42ca34f`. It describes the interface as it is
 > implemented, so that someone else can implement it without reading the source. One implementation exists (Python,
-> `uai/` and `cns_interop/providers.py`). A conformance suite of 61 cases checks an implementation against this text
+> `uai/` and `cns_interop/providers.py`). A conformance suite of 73 cases checks an implementation against this text
 > ([contracts/uai2/](../../contracts/uai2/README.md)); the reference passes it. A second implementation (Node,
 > `interop/node/uai2.mjs`) was written on 2026-12-03 from this text and the suite, in an AI session run by the author,
 > without consulting the reference's source; it passes the suite too. It is separately written, by the same project,
@@ -316,7 +316,7 @@ candidate for a later change. Items 3, 4, 6 and 7, where the Node implementation
 reference did not, were settled on 2026-12-04 by changing the reference to match the text; the text did not change.
 Items 3, 4 and 7 now have suite cases. Item 6 cannot be caused from outside an implementation, so each
 implementation's own tests cover it. Item 5, a path only the Python reference had, was removed the same day. Items 1,
-2 and 8 were decided the same day without a change: each records why.
+2 and 8 were decided the same day without a change: each records why. Item 9 was found and settled the same day.
 
 1. **The identity check cannot fail on the front-door path.** `Connection.model_provider()` builds every result with
    the same labels the bridge was configured with, so `identity_mismatch` is reachable only from a hand-written
@@ -356,6 +356,13 @@ implementation's own tests cover it. Item 5, a path only the Python reference ha
    portable profile forces 512. The decision path is outside this specification but uses the same clients.
    **Decided 2026-12-04: kept as is, outside this specification.** The decision path reads its answer strictly as
    JSON and refuses one that reports being cut off, so a larger limit does not change what is accepted.
+9. **Settled 2026-12-04, in the reference.** Found by an outside AI review (Grok) of this text. An answer that
+   reports no ending at all (the field missing, null or empty) was failed with `invalid_response` by the reference
+   and returned with `unknown` by Node, on every route. Section 3.4 maps "absent or empty" to `unknown`, section 2.4
+   says not knowing is `unknown`, and the "any other ending the provider reports" of section 3.3 is about an ending
+   that was reported. The reference now returns such an answer with `unknown`, as Node did. The decision path still
+   refuses it. Suite cases `<route>-answer-with-no-ending-field-is-unknown` and
+   `<route>-answer-with-a-null-or-empty-ending-is-unknown`.
 
 ### Open items for later revisions
 

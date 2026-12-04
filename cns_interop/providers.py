@@ -320,8 +320,9 @@ def anthropic_complete(api_key: str, model: str, log: ProvenanceLog, *, base_url
                        max_response_bytes: int = MAX_RESPONSE_BYTES, truncated_ok: bool = False) -> Callable[[str], str]:
     """`complete(prompt)` over the Anthropic Messages API. The key lives only in this closure.
 
-    `truncated_ok` is for callers that want text, not a decision: an answer cut off at the token limit is returned and the
-    record says so in `finish_reason`. It stays False wherever the text is read as a recommendation.
+    `truncated_ok` is for callers that want text, not a decision: an answer cut off at the token limit, or one that reports
+    no ending at all (UAI-2 section 3.4: `unknown`), is returned and the record says so in `finish_reason`. It stays False
+    wherever the text is read as a recommendation, where both are refused.
 
     Current models think by default, and thinking spends output tokens before the answer, so `max_tokens` leaves room for it.
     Thinking blocks (`thinking`, `redacted_thinking`) carry no answer and are skipped; what remains must be exactly one text
@@ -338,7 +339,7 @@ def anthropic_complete(api_key: str, model: str, log: ProvenanceLog, *, base_url
                             {"x-api-key": api_key, "anthropic-version": "2023-06-01"}, body, timeout_s, max_response_bytes, rec)
         rec.response_sha256 = _digest(raw[:max_response_bytes])
         out = _read_json(status, raw, max_response_bytes, detail_secrets=(api_key,))
-        rec.model_reported, rec.finish_reason = str(out.get("model", "")), str(out.get("stop_reason", ""))
+        rec.model_reported, rec.finish_reason = str(out.get("model", "")), _finish(out.get("stop_reason"))
         _usage(rec, out.get("usage"), "input_tokens", "output_tokens")
         _request_id(rec, out.get("id"))
         blocks = out.get("content")
@@ -347,7 +348,7 @@ def anthropic_complete(api_key: str, model: str, log: ProvenanceLog, *, base_url
             category = details.get("category") if isinstance(details, dict) else None
             label = str(category)[:40] if isinstance(category, str) and category else "unspecified"
             raise Refused("provider", f"the provider declined the request (stop_reason 'refusal', category {label!r}): no answer")
-        if rec.finish_reason != "end_turn" and not (truncated_ok and rec.finish_reason == "max_tokens"):
+        if rec.finish_reason != "end_turn" and not (truncated_ok and rec.finish_reason in ("max_tokens", "")):
             raise Refused("provider", f"the answer did not end normally (stop_reason {rec.finish_reason!r}): it may be cut off")
         if not isinstance(blocks, list):
             raise Refused("provider", "the answer is not exactly one text block")
@@ -386,8 +387,8 @@ def gemini_complete(api_key: str, model: str, log: ProvenanceLog, *, base_url: s
         cands = out.get("candidates")
         if not isinstance(cands, list) or len(cands) != 1 or not isinstance(cands[0], dict):
             raise Refused("provider", "the answer is not exactly one candidate (a blocked prompt returns none)")
-        rec.finish_reason = str(cands[0].get("finishReason", ""))
-        if rec.finish_reason != "STOP" and not (truncated_ok and rec.finish_reason == "MAX_TOKENS"):
+        rec.finish_reason = _finish(cands[0].get("finishReason"))
+        if rec.finish_reason != "STOP" and not (truncated_ok and rec.finish_reason in ("MAX_TOKENS", "")):
             raise Refused("provider", f"the answer did not finish normally (finishReason {rec.finish_reason!r})")
         parts = (cands[0].get("content") or {}).get("parts") if isinstance(cands[0].get("content"), dict) else None
         if not isinstance(parts, list) or len(parts) != 1 or not isinstance(parts[0], dict) or not isinstance(parts[0].get("text"), str):
@@ -412,13 +413,18 @@ def _chat_call(model: str, prompt: str, rec: Provenance, url: str, headers: Dict
     return _read_choice(rec, out, truncated_ok)
 
 
+def _finish(value: Any) -> str:
+    """A provider's finish value as text: "" when it is missing or null, so that no ending reads as no ending."""
+    return "" if value is None else str(value)
+
+
 def _read_choice(rec: Provenance, out: Dict[str, Any], truncated_ok: bool) -> str:
     """The text of a Chat Completions `choices` answer, read exactly: one choice, finished with `stop`, one plain text message."""
     choices = out.get("choices")
     if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
         raise Refused("provider", "the answer is not exactly one choice")
-    rec.finish_reason = str(choices[0].get("finish_reason", ""))
-    if rec.finish_reason != "stop" and not (truncated_ok and rec.finish_reason == "length"):
+    rec.finish_reason = _finish(choices[0].get("finish_reason"))
+    if rec.finish_reason != "stop" and not (truncated_ok and rec.finish_reason in ("length", "")):
         raise Refused("provider", f"the answer did not finish normally (finish_reason {rec.finish_reason!r}): it may be cut off or filtered")
     msg = choices[0].get("message")
     if not isinstance(msg, dict) or msg.get("role") != "assistant" or not isinstance(msg.get("content"), str):

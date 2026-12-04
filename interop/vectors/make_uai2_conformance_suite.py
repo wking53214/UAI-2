@@ -145,6 +145,26 @@ def build() -> Dict[str, Any]:
     add(_case("cloudflare-edge-id-is-never-the-request-id", "answer", "2.3, 3.4, 3.5", "cloudflare",
               _ok("cloudflare", status="unknown", request_id=None),
               serve={"status": 200, "body": _cf_legacy(), "headers": {"cf-ray": "8f0e1d2c3b4a5968-SJC"}}))
+    # Grok review 2026-12-04, decided the same day (D1): an answer that reports no ending at all (the field missing, null or
+    # empty) is returned as `unknown` on every route, per the 3.4 table and section 2.4; only a reported ending other than
+    # a normal one or the output limit fails (3.3). Two encodings per route: the field left out, and null or empty.
+    def _no_finish(body: Dict[str, Any], *path: Any) -> Dict[str, Any]:
+        node = body
+        for key in path[:-1]:
+            node = node[key]
+        del node[path[-1]]
+        return body
+    absent = {"anthropic": (_no_finish(_anthropic(), "stop_reason"), _anthropic(stop=None)),  # type: ignore[arg-type]
+              "gemini": (_no_finish(_gemini(), "candidates", 0, "finishReason"), _gemini(finish="")),
+              "openai": (_no_finish(_chat(), "choices", 0, "finish_reason"), _chat(finish=None)),  # type: ignore[arg-type]
+              "copilot-azure": (_no_finish(_chat(), "choices", 0, "finish_reason"), _chat(finish=None)),  # type: ignore[arg-type]
+              "groq": (_no_finish(_chat(), "choices", 0, "finish_reason"), _chat(finish=None)),  # type: ignore[arg-type]
+              "cloudflare": (_no_finish(_cf_chat(), "result", "choices", 0, "finish_reason"), _cf_chat(finish=None))}
+    for route, (missing, empty) in absent.items():
+        add(_case(f"{route}-answer-with-no-ending-field-is-unknown", "answer", "2.4, 3.3, 3.4", route,
+                  _ok(route, status="unknown"), serve={"status": 200, "body": missing}))
+        add(_case(f"{route}-answer-with-a-null-or-empty-ending-is-unknown", "answer", "2.4, 3.3, 3.4", route,
+                  _ok(route, status="unknown"), serve={"status": 200, "body": empty}))
     add(_case("anthropic-thinking-blocks-are-skipped", "answer", "3.3", "anthropic",
               _ok("anthropic", content="the answer"),
               serve={"status": 200, "body": _anthropic([{"type": "thinking", "thinking": "reasoning", "signature": "s"},

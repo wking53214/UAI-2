@@ -15,6 +15,10 @@ Removed
   Breaking for any outside code that relied on the old path; nothing in this repository did.
 
 Fixed
+- UAI-2 Annex B item 9 (found by an outside AI review, Grok, 2026-12-04): an answer that reports no ending at all
+  (missing, null or empty) is returned with `unknown` in the portable profile, as sections 2.4 and 3.4 say and as Node
+  did, instead of failing as `invalid_response`. The decision path still refuses it. Twelve new suite cases, two per
+  route; the Python reference failed all twelve, Node passed them.
 - UAI-2 Annex B item 3: on the Cloudflare Workers AI route, a newer model's answer that reports `length` is returned with
   `max_tokens` in the portable profile, as sections 3.3 and 3.4 say, instead of failing as `invalid_response`. New suite
   case; the Python reference failed it, Node passed it.
