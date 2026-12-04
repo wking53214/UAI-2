@@ -3,8 +3,10 @@
 > **Status.** Revision 1, written 2026-12-02 from the code at commit `42ca34f`. It describes the interface as it is
 > implemented, so that someone else can implement it without reading the source. One implementation exists (Python,
 > `uai/` and `cns_interop/providers.py`). A conformance suite of 52 cases checks an implementation against this text
-> ([contracts/uai2/](../../contracts/uai2/README.md)); the reference passes it. No second implementation exists, and no
-> one outside the project has reviewed this text. Where the reference does something this text does not require, or does
+> ([contracts/uai2/](../../contracts/uai2/README.md)); the reference passes it. A second implementation (Node,
+> `interop/node/uai2.mjs`) was written on 2026-12-03 from this text and the suite, in an AI session run by the author,
+> without consulting the reference's source; it passes the suite too. It is separately written, by the same project,
+> not independent. No one outside the project has reviewed this text. Where the reference does something this text does not require, or does
 > something questionable, Annex B says so instead of hiding it.
 
 UAI-2 is the part of this repository that lets a caller ask a model for text without knowing which company runs the
@@ -307,7 +309,10 @@ against the real service, and no live run has yet gone through `uai.connect` or 
 ## Annex B (informative): where the reference differs or is weak
 
 Found while writing this revision against commit `42ca34f`. None is fixed here; each is a candidate for a later
-change.
+change. The Node implementation follows the normative text, not the reference, at items 3 (a newer Cloudflare model's
+`length` is returned as `max_tokens`), 4 (an empty answer is returned on every route), 6 (an unexpected error keeps its
+kind in the reason) and 7 (the `cf-ray` edge id goes to `native_response`, never to `request_id`). The suite covers
+none of these, so the two implementations can differ there and both pass.
 
 1. **The identity check cannot fail on the front-door path.** `Connection.model_provider()` builds every result with
    the same labels the bridge was configured with, so `identity_mismatch` is reachable only from a hand-written

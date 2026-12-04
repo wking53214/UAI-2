@@ -28,7 +28,7 @@ The repository contains two layers with different maturity. They should be judge
 | Purpose | call several model providers through one request and response shape | let two separate systems request, sign and verify a decision |
 | Code | `uai/` (5 files), `cns_interop/providers.py` | `cns_interop/` (Python), `interop/node/` (Node) |
 | Written specification | [docs/interop/UAI-2.md](docs/interop/UAI-2.md), revision 1, written from the code | [docs/interop/UAI-1.md](docs/interop/UAI-1.md) |
-| Implementations | one, Python | two, Python and Node, written by the same project |
+| Implementations | two, Python and Node (written from the specification), by the same project | two, Python and Node, written by the same project |
 | Conformance suite | 52 cases against a stand-in provider ([contracts/uai2/](contracts/uai2/README.md)) | 72 cases, covering the receive operation |
 | Wire version | none | `uai/1` |
 
@@ -598,7 +598,8 @@ An independent implementer is likely to hit these. They are listed so the result
   ([interop/policy_go/README.md](interop/policy_go/README.md)).
 - **The provider interface (Layer A) specification is new and untested by anyone else.**
   [docs/interop/UAI-2.md](docs/interop/UAI-2.md) was written from the one implementation. Its 52-case suite
-  ([contracts/uai2/](contracts/uai2/README.md)) leaves out the places its Annex B lists as different or weak.
+  ([contracts/uai2/](contracts/uai2/README.md)) leaves out the places its Annex B lists as different or weak. A Node
+  implementation written from the text passes it; it was written by the same project, so it is not outside review.
 
 ## J. Known limitations and open questions
 
