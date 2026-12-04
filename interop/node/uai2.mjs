@@ -32,6 +32,7 @@ const CATEGORIES = new Set(["timeout", "connection_error", "rate_limit", "authen
   "response_too_large", "invalid_response", "provider_error", "identity_mismatch"]);
 
 const fail = (category, reason) => { throw new ExecutionFailure(category, reason); };
+const UTF8_STRICT = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 // ---------------------------------------------------------------- the request (section 2.1)
 
@@ -371,7 +372,11 @@ export function portableText(route, { model, key, baseUrl = null, timeoutS = nul
         trace.response_bytes = got.bytes;
         record.response_sha256 = sha256(got.bytes);
         let body;
-        try { body = JSON.parse(got.bytes.toString("utf8")); } catch { fail("invalid_response", "the answer is not JSON"); }
+        // 3.3: the body is read as strict UTF-8. Bytes that are not UTF-8 are refused, never replaced with U+FFFD, and a
+        // byte order mark is kept, so JSON.parse refuses it (Annex B item 11).
+        let textBody;
+        try { textBody = UTF8_STRICT.decode(got.bytes); } catch { fail("invalid_response", "the answer is not UTF-8"); }
+        try { body = JSON.parse(textBody); } catch { fail("invalid_response", "the answer is not JSON"); }
         if (!isObj(body)) fail("invalid_response", "the answer is not a JSON object");
         read = r.read(body, got.headers);
       } catch (e) {

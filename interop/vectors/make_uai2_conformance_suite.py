@@ -173,6 +173,16 @@ def build() -> Dict[str, Any]:
     for route, body in errors_in_200.items():
         add(_case(f"{route}-error-object-in-a-200-is-invalid_response", "answer-refused", "3.3, 4.2", route,
                   _fail("invalid_response"), serve={"status": 200, "body": body}))
+    # Grok hostile-input review 2026-12-04, decided the same day (D4): the body is read as strict UTF-8 (section 3.3). A
+    # byte that is not UTF-8 is refused, never replaced, and a byte order mark is not accepted. One case per answer format.
+    def _bad_utf8(body: Dict[str, Any]) -> str:
+        return json.dumps(body).replace("hello", "he\u00fflo").encode("latin-1").hex()
+    for route, body in {"anthropic": _anthropic(), "gemini": _gemini(), "openai": _chat(), "cloudflare": _cf_chat()}.items():
+        add(_case(f"{route}-answer-that-is-not-utf-8-is-invalid_response", "answer-refused", "3.3, 4.2", route,
+                  _fail("invalid_response"), serve={"status": 200, "bytes_hex": _bad_utf8(body)}))
+    add(_case("gemini-answer-with-a-byte-order-mark-is-invalid_response", "answer-refused", "3.3, 4.2", "gemini",
+              _fail("invalid_response"),
+              serve={"status": 200, "bytes_hex": "efbbbf" + json.dumps(_gemini()).encode("utf-8").hex()}))
     add(_case("anthropic-thinking-blocks-are-skipped", "answer", "3.3", "anthropic",
               _ok("anthropic", content="the answer"),
               serve={"status": 200, "body": _anthropic([{"type": "thinking", "thinking": "reasoning", "signature": "s"},

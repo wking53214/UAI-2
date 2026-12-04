@@ -98,6 +98,8 @@ def _served_bytes(case: Dict[str, Any], route: Dict[str, Any]) -> bytes:
     serve = case["serve"]
     if "oversize" in serve:
         return b"x" * int(serve["oversize"])
+    if "bytes_hex" in serve:
+        return bytes.fromhex(serve["bytes_hex"])  # bytes that are not UTF-8 (3.3)
     if "text" in serve:
         return str(serve["text"]).encode("utf-8")
     body = route["ok_body"] if serve.get("json") == "ok" else serve.get("body")

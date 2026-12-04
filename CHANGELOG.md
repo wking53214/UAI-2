@@ -15,6 +15,11 @@ Removed
   Breaking for any outside code that relied on the old path; nothing in this repository did.
 
 Fixed
+- UAI-2 Annex B item 11 (a probe extending an outside AI hostile-input review, Grok, 2026-12-04): the Node
+  implementation decodes a provider's answer as strict UTF-8. A body with bytes that are not UTF-8 fails with
+  `invalid_response` instead of being returned as `complete` with U+FFFD in place of each bad byte. Section 3.3 now
+  requires valid UTF-8 with no byte order mark. Five new suite cases; Node failed the four UTF-8 cases, the Python
+  reference passed all five. The runner can now serve raw bytes (`bytes_hex`).
 - UAI-2 Annex B item 10 (same review): `uai.connect` no longer trims whitespace from around a key read from the
   environment. Such a key is refused before any request is built, as section 8.5 says and as Node did; the error never
   shows the key. Breaking for a deployment whose key variable ends in a newline: remove the newline. Two new suite

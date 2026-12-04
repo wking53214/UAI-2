@@ -2,7 +2,7 @@
 
 > **Status.** Revision 1, written 2026-12-02 from the code at commit `42ca34f`. It describes the interface as it is
 > implemented, so that someone else can implement it without reading the source. One implementation exists (Python,
-> `uai/` and `cns_interop/providers.py`). A conformance suite of 78 cases checks an implementation against this text
+> `uai/` and `cns_interop/providers.py`). A conformance suite of 83 cases checks an implementation against this text
 > ([contracts/uai2/](../../contracts/uai2/README.md)); the reference passes it. A second implementation (Node,
 > `interop/node/uai2.mjs`) was written on 2026-12-03 from this text and the suite, in an AI session run by the author,
 > without consulting the reference's source; it passes the suite too. It is separately written, by the same project,
@@ -139,6 +139,9 @@ is exactly one text answer:
   not read as the answer;
 - that ended normally, or was cut off at the output limit. Any other ending the provider reports (a content filter,
   a refusal, an error) MUST fail.
+
+The answer body MUST be valid UTF-8 with no byte order mark. A body that is not MUST fail with
+`invalid_response`; an implementation MUST NOT replace the bytes it cannot decode and return the rest.
 
 A cut-off answer is returned with status `max_tokens`, not refused, because the profile delivers text, not a
 decision. A caller that must not act on part of an answer MUST check `completion_status`.
@@ -373,6 +376,12 @@ implementation's own tests cover it. Item 5, a path only the Python reference ha
    contains whitespace is refused before any request is built, and whitespace around a key is in it. The reference no
    longer trims. Suite cases `a-key-with-a-leading-space-is-refused-before-sending` and
    `a-key-with-a-trailing-newline-is-refused-before-sending`.
+11. **Settled 2026-12-04, in Node.** Found by a probe written in a Claude Code session to extend an outside AI
+   hostile-input review (Grok). A body holding bytes that are not UTF-8 was refused by the reference and returned by Node as
+   `complete`, with each bad byte replaced by U+FFFD, so the text the caller got was not the text the provider sent.
+   Section 3.3 now says the body MUST be valid UTF-8 with no byte order mark. Node decodes strictly, as the
+   reference did. Suite cases `<route>-answer-that-is-not-utf-8-is-invalid_response` and
+   `gemini-answer-with-a-byte-order-mark-is-invalid_response`.
 
 ### Open items for later revisions
 
