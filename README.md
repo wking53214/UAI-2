@@ -95,7 +95,7 @@ The example is [interop/examples/uai_quickstart.py](interop/examples/uai_quickst
 It screens one document against one rule: monthly income of at least 450000 cents.
 
 1. `uai.connect("groq", "llama-3.3-70b-versatile")` builds a provider client and reads the key from the
-   environment. Nothing is sent. (`uai.connect` offers six provider routes.)
+   environment. Nothing is sent. (`uai.connect` offers six provider routes; two of them only when the caller opts in, see "Provider routes" below.)
 2. A requester commits a document with three fields and asks a decider to screen it. They agree terms: the decider
    will see two fields. The name on the document is never disclosed.
 3. The decider sends those two fields to the model and asks for a verdict in a fixed format.
@@ -164,7 +164,7 @@ Provider routes, by whether the client for each has been run against the real se
 | Route | Run against the real service |
 |---|---|
 | Anthropic, Google Gemini, Groq, Cloudflare Workers AI | yes |
-| OpenAI, Azure OpenAI (also reachable under the older name `copilot`) | **no**; tested against stand-ins only |
+| OpenAI, Azure OpenAI (also reachable under the older name `copilot`) | **no**; tested against stand-ins only. `uai.connect` refuses them unless the caller passes `allow_untested=True` |
 
 ## Relation to existing work
 
@@ -188,8 +188,8 @@ open item, and an honest answer may be "a particular combination, and a rule abo
   No streaming, tools or conversation. Its specification ([docs/interop/UAI-2.md](docs/interop/UAI-2.md)) was
   written from the one implementation. A 52-case conformance suite checks it against a stand-in provider; there is
   no second implementation.
-- **Two of six routes have never been run live, and the front door never has.** The live runs called the provider
-  clients directly. The single entry point, the typed interface and the signed record of a provider call have been
+- **Two of six routes have never been run live, and the front door never has.** `uai.connect` refuses those two
+  unless the caller passes `allow_untested=True`. The live runs called the provider clients directly. The single entry point, the typed interface and the signed record of a provider call have been
   exercised only against stand-ins.
 - **One machine.** Every test and long run, including the database failure tests, ran on a single host.
 - **The record of a provider call is the decider's own statement.** No provider signs its answers.

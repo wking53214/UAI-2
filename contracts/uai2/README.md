@@ -19,7 +19,9 @@ Exit status 0 means every case that applies to your adapter passed. The runner u
 | `run_conformance.py` | the runner |
 | this README | the adapter protocol and the checks |
 
-The Python reference's adapter is `interop/conformance/uai2_reference_adapter.py`.
+The Python reference's adapter is `interop/conformance/uai2_reference_adapter.py`. The reference refuses the
+`openai` and `copilot-azure` routes unless the caller opts in, because neither has been called against the real service;
+its adapter opts in so the suite can test both against the stand-in.
 
 ## The adapter protocol
 

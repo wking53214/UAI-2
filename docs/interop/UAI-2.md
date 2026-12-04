@@ -284,7 +284,10 @@ revision, with a migration note under `docs/migrations/`. A change to the record
 
 ## Annex A (informative): the reference's routes
 
-Six routes are offered by `uai.connect`. "Key" is the environment variable read (the first that is set). The output
+Six routes are offered by `uai.connect`. Two of them, `openai` and `copilot-azure` (with its old name `copilot`), have
+never been called against the real service, so the reference refuses them as a caller error unless the caller passes
+`allow_untested=True` (`uai.UNTESTED`). That is the reference's policy, not a rule of this specification. "Key" is the
+environment variable read (the first that is set). The output
 limit field carries 512 in the portable profile.
 
 | Name in `uai.connect` | Label (section 5) | Key | Endpoint | Request body | Output limit field | Model reported from | Request id from | Reports an ending |
