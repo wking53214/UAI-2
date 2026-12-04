@@ -284,6 +284,13 @@ def _holds_a_lone_surrogate(value: Any) -> bool:
     return False
 
 
+def _no_error_field(out: Dict[str, Any]) -> None:
+    """A 200 that carries an `error` field (present, not null), with an answer or without one, is not one text answer that
+    ended acceptably (UAI-2 section 4.2, Annex B item 14). For the formats with no field of their own for a failed run."""
+    if out.get("error") is not None:
+        raise _refused("the provider's answer carries an error field", "invalid_response")
+
+
 def _read_json(status: int, raw: bytes, max_bytes: int, *, detail_secrets: Optional[Tuple[str, ...]] = None) -> Dict[str, Any]:
     if len(raw) > max_bytes:
         raise _refused(f"the provider's answer is larger than {max_bytes} bytes", "response_too_large")
@@ -376,6 +383,7 @@ def anthropic_complete(api_key: str, model: str, log: ProvenanceLog, *, base_url
                             {"x-api-key": api_key, "anthropic-version": "2023-06-01"}, body, timeout_s, max_response_bytes, rec)
         rec.response_sha256 = _digest(raw[:max_response_bytes])
         out = _read_json(status, raw, max_response_bytes, detail_secrets=(api_key,))
+        _no_error_field(out)
         rec.model_reported, rec.finish_reason = str(out.get("model", "")), _finish(out.get("stop_reason"))
         _usage(rec, out.get("usage"), "input_tokens", "output_tokens")
         _request_id(rec, out.get("id"))
@@ -418,6 +426,7 @@ def gemini_complete(api_key: str, model: str, log: ProvenanceLog, *, base_url: s
         status, raw = _post(url, {"x-goog-api-key": api_key}, body, timeout_s, max_response_bytes, rec)
         rec.response_sha256 = _digest(raw[:max_response_bytes])
         out = _read_json(status, raw, max_response_bytes, detail_secrets=(api_key,))
+        _no_error_field(out)
         rec.model_reported = str(out.get("modelVersion", ""))
         _usage(rec, out.get("usageMetadata"), "promptTokenCount", "candidatesTokenCount")
         _request_id(rec, out.get("responseId"))
@@ -444,6 +453,7 @@ def _chat_call(model: str, prompt: str, rec: Provenance, url: str, headers: Dict
     status, raw = _post(url, headers, body, timeout_s, max_bytes, rec)
     rec.response_sha256 = _digest(raw[:max_bytes])
     out = _read_json(status, raw, max_bytes, detail_secrets=_secrets_in(headers))
+    _no_error_field(out)
     rec.model_reported = str(out.get("model", ""))
     _usage(rec, out.get("usage"), "prompt_tokens", "completion_tokens")
     _request_id(rec, out.get("id"))

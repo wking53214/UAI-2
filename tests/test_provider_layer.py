@@ -400,6 +400,24 @@ def test_an_answer_that_holds_a_lone_surrogate_is_refused_on_both_paths(provider
 
 
 @pytest.mark.parametrize("provider", REPORTS_FINISH)
+def test_an_error_field_beside_an_answer_is_refused_on_both_paths_and_a_null_one_is_not(provider):
+    """Hostile-input review D7 (2026-12-04), UAI-2 Annex B item 14: a provider that says something went wrong has not
+    given one answer that ended acceptably, even with a whole answer beside the error. A null `error` is no error."""
+    for error, refused in (({"type": "server_error", "message": "internal"}, True), (None, False)):
+        stub = answering(200, json.dumps({**envelope(provider, '{"verdict":"pass"}'), "error": error}).encode())
+        try:
+            for truncated_ok in (False, True):
+                call = make(provider, stub.url, ProvenanceLog(), truncated_ok=truncated_ok)
+                if refused:
+                    with pytest.raises(Refused, match="error field"):
+                        call("hi")
+                else:
+                    assert call("hi") == '{"verdict":"pass"}'
+        finally:
+            stub.close()
+
+
+@pytest.mark.parametrize("provider", REPORTS_FINISH)
 def test_a_cut_off_answer_is_refused_unless_the_caller_asked_for_text_and_then_the_record_says_it_was_cut_off(provider):
     stub = answering(200, cut_off(provider))
     try:

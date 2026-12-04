@@ -15,6 +15,11 @@ Removed
   Breaking for any outside code that relied on the old path; nothing in this repository did.
 
 Fixed
+- UAI-2 Annex B item 14 (same review): on the Anthropic, Gemini and Chat Completions formats, a 200 whose body
+  carries an `error` field that is present and not null fails with `invalid_response` in both implementations, on the
+  decision path as well, even when a whole answer is beside it. Both returned such an answer as `complete`. Section
+  4.2 now says so; a null `error` is no error. Three new suite cases, which both implementations failed, and one for
+  the null field.
 - UAI-2 Annex B item 13 (same review): a provider's answer in which any key or string holds a lone surrogate
   escape fails with `invalid_response` in both implementations, on the decision path as well, instead of being
   returned as text that cannot be written as UTF-8. Section 3.3 now says so. Five new suite cases, which both

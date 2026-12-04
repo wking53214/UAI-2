@@ -188,6 +188,7 @@ function finished(content, finishValue, statusValue, modelReported, requestId, u
 }
 
 function readAnthropic(body) {
+  if (body.error !== undefined && body.error !== null) fail("invalid_response", "the answer carries an error field"); // 4.2
   if (body.type === "error" || !Array.isArray(body.content)) fail("invalid_response", "the answer has no content list");
   const blocks = body.content.filter((b) => !(isObj(b) && (b.type === "thinking" || b.type === "redacted_thinking")));
   if (blocks.length !== 1) fail("invalid_response", `the answer has ${blocks.length} parts, not one text part`);
@@ -201,6 +202,7 @@ const GEMINI_NON_TEXT = ["functionCall", "functionResponse", "inlineData", "file
   "codeExecutionResult"];
 
 function readGemini(body) {
+  if (body.error !== undefined && body.error !== null) fail("invalid_response", "the answer carries an error field"); // 4.2
   if (!Array.isArray(body.candidates) || body.candidates.length !== 1) {
     fail("invalid_response", "the answer does not hold exactly one candidate");
   }
@@ -236,7 +238,10 @@ function readChoices(body) {
   return finished(msg.content, c.finish_reason, status(c.finish_reason, "stop", "length"), body.model, body.id, u);
 }
 
-function readChat(body) { return readChoices(body); }
+function readChat(body) {
+  if (body.error !== undefined && body.error !== null) fail("invalid_response", "the answer carries an error field"); // 4.2
+  return readChoices(body);
+}
 
 function readCloudflare(body, headers) {
   if (body.success !== true) fail("provider_error", "the provider reported an unsuccessful run");

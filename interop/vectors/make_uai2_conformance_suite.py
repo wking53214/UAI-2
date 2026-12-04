@@ -209,6 +209,17 @@ def build() -> Dict[str, Any]:
               _ok("openai", content="\U0001F600"),
               serve={"status": 200, "text": json.dumps(_chat()).replace('"content": "hello"',
                                                                         '"content": "\\ud83d\\ude00"')}))
+    # Same review (D7): an `error` field that is present and not null fails the answer even when a whole answer is beside
+    # it, on a format with no field of its own for a failed run (section 4.2). A null `error`, which some services that
+    # copy the Chat Completions format send, is no error.
+    beside = {"anthropic": {**_anthropic(), "error": {"type": "overloaded_error", "message": "busy"}},
+              "gemini": {**_gemini(), "error": {"code": 500, "message": "internal", "status": "INTERNAL"}},
+              "openai": {**_chat(), "error": {"type": "server_error", "message": "internal"}}}
+    for route, body in beside.items():
+        add(_case(f"{route}-error-field-beside-an-answer-is-invalid_response", "answer-refused", "3.3, 4.2", route,
+                  _fail("invalid_response"), serve={"status": 200, "body": body}))
+    add(_case("copilot-azure-null-error-field-beside-an-answer-is-returned", "answer", "3.3, 4.2", "copilot-azure",
+              _ok("copilot-azure"), serve={"status": 200, "body": {**_chat(), "error": None}}))
     add(_case("anthropic-thinking-blocks-are-skipped", "answer", "3.3", "anthropic",
               _ok("anthropic", content="the answer"),
               serve={"status": 200, "body": _anthropic([{"type": "thinking", "thinking": "reasoning", "signature": "s"},

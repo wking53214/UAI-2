@@ -2,7 +2,7 @@
 
 > **Status.** Revision 1, written 2026-12-02 from the code at commit `42ca34f`. It describes the interface as it is
 > implemented, so that someone else can implement it without reading the source. One implementation exists (Python,
-> `uai/` and `cns_interop/providers.py`). A conformance suite of 93 cases checks an implementation against this text
+> `uai/` and `cns_interop/providers.py`). A conformance suite of 97 cases checks an implementation against this text
 > ([contracts/uai2/](../../contracts/uai2/README.md)); the reference passes it. A second implementation (Node,
 > `interop/node/uai2.mjs`) was written on 2026-12-03 from this text and the suite, in an AI session run by the author,
 > without consulting the reference's source; it passes the suite too. It is separately written, by the same project,
@@ -202,8 +202,10 @@ library or the HTTP stack raised (whose fields can hold headers, addresses or ke
 | `provider_error` | the provider reported an unsuccessful run in a field its answer format defines for that (Cloudflare Workers AI's `success: false`), or the implementation failed in a way it cannot place |
 | `identity_mismatch` | the response's labels differ from the configured ones (section 5) |
 
-A status between 200 and 299 whose body carries an error object instead of an answer, on a format with no field for
-an unsuccessful run, is `invalid_response`: it is not exactly one text answer.
+A status between 200 and 299 whose body carries an `error` field that is present and not null, instead of an answer
+or beside one, on a format with no field for an unsuccessful run, is `invalid_response`: the provider has said
+something went wrong, so it is not exactly one text answer that ended acceptably. An `error` field that is null is
+no error.
 
 An implementation MUST NOT invent a new category for a failure that fits one above. A new category is a change to
 this specification. A caller that meets a category it does not know MUST treat it as a failure, not a success.
@@ -396,6 +398,13 @@ implementation's own tests cover it. Item 5, a path only the Python reference ha
    `invalid_response`, wherever in it the escape is, and both implementations do, on the decision path as well. Suite
    cases `<route>-lone-surrogate-in-the-text-is-invalid_response` and
    `groq-lone-surrogate-in-a-field-other-than-the-text-is-invalid_response`.
+14. **Settled 2026-12-04, in the text and both implementations.** Found by the same hostile-input review. A 200
+   whose body held a whole answer and an `error` object beside it was returned by both implementations as `complete`.
+   Section 4.2 spoke only of an error object instead of an answer. It now covers an `error` field that is present and
+   not null, beside an answer or instead of one, on the formats with no field of their own for a failed run
+   (Cloudflare Workers AI has `success`); both implementations refuse it. Suite cases
+   `<route>-error-field-beside-an-answer-is-invalid_response` and
+   `copilot-azure-null-error-field-beside-an-answer-is-returned`.
 
 ### Open items for later revisions
 
