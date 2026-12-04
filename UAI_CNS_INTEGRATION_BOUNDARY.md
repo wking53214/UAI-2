@@ -46,8 +46,9 @@ The complete list of CNS symbols imported anywhere in this repository:
 
 A test holds the boundary in place: `cns_interop/tests/test_uai_vectors.py::test_cns_interop_imports_only_cns_cns_composition_itself_and_the_standard_library`.
 
-Version: `pyproject.toml` requires `cns @ git+https://github.com/wking53214/CNS.git@v4.4.0`. The tag resolved to commit
-`3c3321710eba7549bd13ee4c7e227399e4021722` (read from CNS's `contracts/cns-releases.json` on 2026-12-02; it was `eabe6c72d71557b6327b80b42b0afab572acce80` for the v4.0.0 pin checked on 2026-11-18). CNS itself has no runtime dependency.
+Version: `pyproject.toml` requires `cns @ git+https://github.com/wking53214/CNS.git@3c3321710eba7549bd13ee4c7e227399e4021722`, the commit of the released
+tag `v4.4.0`, pinned by commit since 2026-12-04 because a tag can be moved. The tag resolved to that commit
+(read from CNS's `contracts/cns-releases.json` on 2026-12-02, and compared identical on 2026-12-04; it was `eabe6c72d71557b6327b80b42b0afab572acce80` for the v4.0.0 pin checked on 2026-11-18). CNS itself has no runtime dependency.
 
 Where to read the CNS side (three files are enough):
 
