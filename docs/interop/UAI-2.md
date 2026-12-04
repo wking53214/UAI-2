@@ -2,7 +2,7 @@
 
 > **Status.** Revision 1, written 2026-12-02 from the code at commit `42ca34f`. It describes the interface as it is
 > implemented, so that someone else can implement it without reading the source. One implementation exists (Python,
-> `uai/` and `cns_interop/providers.py`). A conformance suite of 73 cases checks an implementation against this text
+> `uai/` and `cns_interop/providers.py`). A conformance suite of 75 cases checks an implementation against this text
 > ([contracts/uai2/](../../contracts/uai2/README.md)); the reference passes it. A second implementation (Node,
 > `interop/node/uai2.mjs`) was written on 2026-12-03 from this text and the suite, in an AI session run by the author,
 > without consulting the reference's source; it passes the suite too. It is separately written, by the same project,
@@ -316,7 +316,7 @@ candidate for a later change. Items 3, 4, 6 and 7, where the Node implementation
 reference did not, were settled on 2026-12-04 by changing the reference to match the text; the text did not change.
 Items 3, 4 and 7 now have suite cases. Item 6 cannot be caused from outside an implementation, so each
 implementation's own tests cover it. Item 5, a path only the Python reference had, was removed the same day. Items 1,
-2 and 8 were decided the same day without a change: each records why. Item 9 was found and settled the same day.
+2 and 8 were decided the same day without a change: each records why. Items 9 and 10 were found by an outside AI review and settled the same day.
 
 1. **The identity check cannot fail on the front-door path.** `Connection.model_provider()` builds every result with
    the same labels the bridge was configured with, so `identity_mismatch` is reachable only from a hand-written
@@ -363,6 +363,11 @@ implementation's own tests cover it. Item 5, a path only the Python reference ha
    that was reported. The reference now returns such an answer with `unknown`, as Node did. The decision path still
    refuses it. Suite cases `<route>-answer-with-no-ending-field-is-unknown` and
    `<route>-answer-with-a-null-or-empty-ending-is-unknown`.
+10. **Settled 2026-12-04, in the reference.** Found by the same review. The reference trimmed whitespace from around a
+   key read from the environment and sent the rest; Node refused such a key. Section 8.5 decides it: a key that
+   contains whitespace is refused before any request is built, and whitespace around a key is in it. The reference no
+   longer trims. Suite cases `a-key-with-a-leading-space-is-refused-before-sending` and
+   `a-key-with-a-trailing-newline-is-refused-before-sending`.
 
 ### Open items for later revisions
 

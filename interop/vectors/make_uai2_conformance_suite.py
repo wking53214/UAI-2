@@ -218,6 +218,11 @@ def build() -> Dict[str, Any]:
     add(_case("a-key-with-whitespace-inside-is-refused-before-sending", "key", "8.5", "groq", CALLER, bad_key="\t"))
     add(_case("a-key-with-a-zero-width-character-is-refused-before-sending", "key", "8.5", "gemini", CALLER,
               bad_key="​"))
+    # Grok review 2026-12-04, decided the same day (D2): whitespace around a key is whitespace in it. Section 8.5 refuses
+    # it before any request is built; an implementation does not trim it away.
+    add(_case("a-key-with-a-leading-space-is-refused-before-sending", "key", "8.5", "groq", CALLER, key_prefix=" "))
+    add(_case("a-key-with-a-trailing-newline-is-refused-before-sending", "key", "8.5", "anthropic", CALLER,
+              key_suffix="\n"))
 
     # --- request rules: refused as caller errors, nothing sent (sections 2.1, 3.1, 4.1) -------------------------------
     rules = [

@@ -15,6 +15,11 @@ Removed
   Breaking for any outside code that relied on the old path; nothing in this repository did.
 
 Fixed
+- UAI-2 Annex B item 10 (same review): `uai.connect` no longer trims whitespace from around a key read from the
+  environment. Such a key is refused before any request is built, as section 8.5 says and as Node did; the error never
+  shows the key. Breaking for a deployment whose key variable ends in a newline: remove the newline. Two new suite
+  cases; the Python reference failed both. The operator tool `interop/live_providers.py` still trims a pasted key; it
+  is not the UAI-2 interface.
 - UAI-2 Annex B item 9 (found by an outside AI review, Grok, 2026-12-04): an answer that reports no ending at all
   (missing, null or empty) is returned with `unknown` in the portable profile, as sections 2.4 and 3.4 say and as Node
   did, instead of failing as `invalid_response`. The decision path still refuses it. Twelve new suite cases, two per

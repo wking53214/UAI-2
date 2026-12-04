@@ -128,8 +128,9 @@ def test_a_key_with_whitespace_or_a_hidden_character_inside_is_refused_and_never
 def test_a_newline_at_the_end_of_a_pasted_key_is_dropped_not_sent():
     stub = serving("groq", plain)
     try:
-        uai.connect("groq", "m", environ={"GROQ_API_KEY": KEY + "\n"}, base_url=stub.url).complete("hi")
-        assert stub.requests[0]["headers"]["authorization"] == "Bearer " + KEY
+        with pytest.raises(ValueError):
+            uai.connect("groq", "m", environ={"GROQ_API_KEY": KEY + "\n"}, base_url=stub.url).complete("hi")
+        assert stub.requests == []
     finally:
         stub.close()
 

@@ -2502,6 +2502,56 @@
   },
   {
    "basis": "specification",
+   "class": "key",
+   "expect": {
+    "caller_error": true
+   },
+   "key_prefix": " ",
+   "model": "stand-in-model",
+   "name": "a-key-with-a-leading-space-is-refused-before-sending",
+   "request": {
+    "generation_settings": {},
+    "max_output_tokens": 512,
+    "model": "stand-in-model",
+    "system_instruction": "",
+    "user_messages": [
+     "Reply with the word hello."
+    ]
+   },
+   "route": "groq",
+   "serve": {
+    "json": "ok",
+    "status": 200
+   },
+   "spec": "8.5"
+  },
+  {
+   "basis": "specification",
+   "class": "key",
+   "expect": {
+    "caller_error": true
+   },
+   "key_suffix": "\n",
+   "model": "stand-in-model",
+   "name": "a-key-with-a-trailing-newline-is-refused-before-sending",
+   "request": {
+    "generation_settings": {},
+    "max_output_tokens": 512,
+    "model": "stand-in-model",
+    "system_instruction": "",
+    "user_messages": [
+     "Reply with the word hello."
+    ]
+   },
+   "route": "anthropic",
+   "serve": {
+    "json": "ok",
+    "status": 200
+   },
+   "spec": "8.5"
+  },
+  {
+   "basis": "specification",
    "class": "request-rule",
    "expect": {
     "caller_error": true

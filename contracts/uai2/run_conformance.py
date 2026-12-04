@@ -180,6 +180,7 @@ def run_case(case: Dict[str, Any], suite: Dict[str, Any], route_name: str,
     serve = case["serve"]
     cores = (secrets.token_hex(16),) + ((secrets.token_hex(8),) if case.get("bad_key") else ())
     key = "uaick" + cores[0] + (case["bad_key"] + cores[1] if case.get("bad_key") else "")
+    key = case.get("key_prefix", "") + key + case.get("key_suffix", "")  # whitespace around the key is still in it (8.5)
     served = b"" if "closed_port" in serve or "remote_http" in serve else _served_bytes(case, route)
     servers: List[StandIn] = []
     second: Optional[StandIn] = None
