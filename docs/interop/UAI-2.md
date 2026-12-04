@@ -316,16 +316,19 @@ candidate for a later change. Items 3, 4, 6 and 7, where the Node implementation
 reference did not, were settled on 2026-12-04 by changing the reference to match the text; the text did not change.
 Items 3, 4 and 7 now have suite cases. Item 6 cannot be caused from outside an implementation, so each
 implementation's own tests cover it. Item 5, a path only the Python reference had, was removed the same day. Items 1,
-2 and 8 are open.
+2 and 8 were decided the same day without a change: each records why.
 
 1. **The identity check cannot fail on the front-door path.** `Connection.model_provider()` builds every result with
    the same labels the bridge was configured with, so `identity_mismatch` is reachable only from a hand-written
    provider function given to `PortableTextProvider`. Section 5 is still worth keeping; it is not exercised by the six
-   routes.
+   routes. **Decided 2026-12-04: kept as is.** The check guards provider functions written by hand, and
+   `tests/test_uai2_bridge.py::test_structured_result_rejects_identity_mismatch` exercises it.
 2. **Refusals and filtered answers share a category with malformed ones.** An Anthropic `refusal`, a Gemini
    `SAFETY` ending and an answer that is not JSON all leave as `invalid_response`. A caller cannot tell "the provider
    declined" from "the provider sent something unreadable" without reading `reason`. A separate category (for
-   example `refused`) would need a new revision.
+   example `refused`) would need a new revision. **Decided 2026-12-04: deferred to a later revision.** Revision 1 keeps
+   `invalid_response` for both. A new category changes the text, both implementations and the suite, so it waits
+   until an outside implementer can take part in the change.
 3. **Settled 2026-12-04, in the reference.** Cloudflare's newer models were treated as if they never reported an
    ending, so a newer model that said `length` was failed with `invalid_response`. Sections 3.3 and 3.4 decide it: that
    answer did report its ending and is returned with `max_tokens`, as Node already did. Only the older answer shape,
@@ -351,6 +354,8 @@ implementation's own tests cover it. Item 5, a path only the Python reference ha
 8. **The decision path uses different output limits.** `Connection.complete`, used on the way to a UAI-1 decision,
    keeps each client's own default limit (16,000 for Anthropic, none sent for Gemini, 512 for the rest). Only the
    portable profile forces 512. The decision path is outside this specification but uses the same clients.
+   **Decided 2026-12-04: kept as is, outside this specification.** The decision path reads its answer strictly as
+   JSON and refuses one that reports being cut off, so a larger limit does not change what is accepted.
 
 ### Open items for later revisions
 
