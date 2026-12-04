@@ -2,7 +2,7 @@
 
 > **Status.** Revision 1, written 2026-12-02 from the code at commit `42ca34f`. It describes the interface as it is
 > implemented, so that someone else can implement it without reading the source. One implementation exists (Python,
-> `uai/` and `cns_interop/providers.py`). A conformance suite of 52 cases checks an implementation against this text
+> `uai/` and `cns_interop/providers.py`). A conformance suite of 61 cases checks an implementation against this text
 > ([contracts/uai2/](../../contracts/uai2/README.md)); the reference passes it. A second implementation (Node,
 > `interop/node/uai2.mjs`) was written on 2026-12-03 from this text and the suite, in an AI session run by the author,
 > without consulting the reference's source; it passes the suite too. It is separately written, by the same project,
@@ -311,11 +311,11 @@ against the real service, and no live run has yet gone through `uai.connect` or 
 
 ## Annex B (informative): where the reference differs or is weak
 
-Found while writing this revision against commit `42ca34f`. None is fixed here; each is a candidate for a later
-change. The Node implementation follows the normative text, not the reference, at items 3 (a newer Cloudflare model's
-`length` is returned as `max_tokens`), 4 (an empty answer is returned on every route), 6 (an unexpected error keeps its
-kind in the reason) and 7 (the `cf-ray` edge id goes to `native_response`, never to `request_id`). The suite covers
-none of these, so the two implementations can differ there and both pass.
+Found while writing this revision against commit `42ca34f`. None was fixed in the revision itself; each was a
+candidate for a later change. Items 3, 4, 6 and 7, where the Node implementation followed the normative text and the
+reference did not, were settled on 2026-12-04 by changing the reference to match the text; the text did not change.
+Items 3, 4 and 7 now have suite cases. Item 6 cannot be caused from outside an implementation, so each
+implementation's own tests cover it. Items 1, 2, 5 and 8 are open.
 
 1. **The identity check cannot fail on the front-door path.** `Connection.model_provider()` builds every result with
    the same labels the bridge was configured with, so `identity_mismatch` is reachable only from a hand-written
@@ -325,19 +325,27 @@ none of these, so the two implementations can differ there and both pass.
    `SAFETY` ending and an answer that is not JSON all leave as `invalid_response`. A caller cannot tell "the provider
    declined" from "the provider sent something unreadable" without reading `reason`. A separate category (for
    example `refused`) would need a new revision.
-3. **Cloudflare's newer models are treated as if they never report an ending.** The route is marked not reporting
-   as a whole, so the portable path does not accept a cut-off answer from it. A newer model that says `length` is
-   failed with `invalid_response` instead of returned with `max_tokens`, even though it did report the ending.
-4. **Empty answers are treated differently by route.** Cloudflare Workers AI fails an answer with no text; the
-   other routes return an empty `content` with status `complete`.
+3. **Settled 2026-12-04, in the reference.** Cloudflare's newer models were treated as if they never reported an
+   ending, so a newer model that said `length` was failed with `invalid_response`. Sections 3.3 and 3.4 decide it: that
+   answer did report its ending and is returned with `max_tokens`, as Node already did. Only the older answer shape,
+   which reports nothing, is section 3.5. Suite case `cloudflare-chat-shape-cut-off-answer-is-returned-as-max_tokens`.
+4. **Settled 2026-12-04, in the reference.** Cloudflare Workers AI failed an answer with no text while the other
+   routes returned an empty `content`. Section 2.3 decides it: `content` MAY be empty, so an empty answer is returned
+   on every route and in both Cloudflare shapes, as Node already did. The decision path is unaffected: its strict
+   reader refuses empty text as it refuses any reply that is not the expected JSON. Suite cases
+   `<route>-empty-answer-is-returned` and `cloudflare-legacy-empty-answer-is-returned-as-unknown`.
 5. **A plain text result becomes `complete`.** `PortableTextProvider` accepts a provider function that returns bare
    text and labels it `complete` without any report from the provider. Its own comment calls this a temporary path.
    It conflicts with section 2.4 and should be removed once nothing uses it.
-6. **An unexpected error loses its kind.** An error that is not one of the provider module's own refusals reaches the
-   caller as `provider_error` with the reason "provider completion failed". That is safe, but it hides what went
-   wrong.
-7. **The request id can be an edge id.** When a provider answers through Cloudflare's edge and its body carries no
-   id, `request_id` holds the `cf-ray` header. It names the edge exchange, not the provider's own request.
+6. **Settled 2026-12-04, in the reference.** An unexpected error, one that is not one of the provider module's own
+   refusals, reached the caller as `provider_error` with the reason "provider completion failed", which hid what went
+   wrong. It now keeps its kind: the reason is "unexpected <class name> while reading the answer", as in Node. The
+   error's message is still never copied, since it could hold anything, a key included. The suite cannot cause such an
+   error from outside an implementation, so each implementation's own tests check it.
+7. **Settled 2026-12-04, in the reference.** When a provider answered through Cloudflare's edge and its body carried
+   no id, `request_id` held the `cf-ray` header, which names the edge exchange, not the provider's own request. The
+   edge id now goes to `native_response.edge_id` and never to `request_id`, as in Node. Suite case
+   `cloudflare-edge-id-is-never-the-request-id`.
 8. **The decision path uses different output limits.** `Connection.complete`, used on the way to a UAI-1 decision,
    keeps each client's own default limit (16,000 for Anthropic, none sent for Gemini, 512 for the rest). Only the
    portable profile forces 512. The decision path is outside this specification but uses the same clients.

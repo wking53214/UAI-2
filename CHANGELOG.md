@@ -4,6 +4,21 @@ The wire format has its own version (`uai/1`) and does not change with the packa
 
 ## 0.1.0 (not yet tagged)
 
+Fixed
+- UAI-2 Annex B item 3: on the Cloudflare Workers AI route, a newer model's answer that reports `length` is returned with
+  `max_tokens` in the portable profile, as sections 3.3 and 3.4 say, instead of failing as `invalid_response`. New suite
+  case; the Python reference failed it, Node passed it.
+- UAI-2 Annex B item 4: on the Cloudflare Workers AI route, an empty answer is returned, in either answer shape, as on
+  every other route (section 2.3: `content` MAY be empty), instead of failing as `invalid_response`. Seven new suite
+  cases, one per route plus the older Cloudflare shape; the Python reference failed the two Cloudflare ones.
+- UAI-2 Annex B item 6: an unexpected error in the Python bridge keeps its kind in the reason ("unexpected KeyError while
+  reading the answer") instead of the bare "provider completion failed", as Node does. The message is still never
+  copied.
+- UAI-2 Annex B item 7: a `cf-ray` header no longer becomes `request_id` when the body carries no id. It goes to
+  `native_response.edge_id`, as in Node. On the decision path the provenance record keeps `request_id` empty in that
+  case; its format (`uai.provenance.v1`) is unchanged, so the edge id is not written to the provenance log. The
+  conformance runner can now serve response headers (`serve.headers`); new suite case.
+
 Changed
 - Under `UAI_PROFILE=production` both receiver programs also require at least one `--revocation-authority`, and refuse one
   that is also a decider on `--trust`: a stolen key can sign its own rotation, and only a separate authority can revoke it

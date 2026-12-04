@@ -77,6 +77,8 @@ class Provenance:
     schema: str = PROVENANCE_SCHEMA      # the record format (see PROVENANCE_SCHEMA)
     call_id: str = field(default_factory=lambda: uuid.uuid4().hex)  # this process's own id for this one provider call, unique
     #   per record and made here, not by the provider: a line in a log, a piece of evidence or a later record can name it
+    edge_id = ""    # Cloudflare's cf-ray for the exchange, when its edge answered. Not a dataclass field, so the record
+    #   format is unchanged; it names the edge, never the provider's request (UAI-2 Annex B item 7)
 
 
 class ProvenanceLog:
@@ -205,8 +207,8 @@ def _post(url: str, headers: Dict[str, str], body: Dict[str, Any], timeout_s: fl
     status, raw, ray = box["ok"]
     if rec is not None:
         rec.http_status = status
-        if ray and not rec.request_id:
-            rec.request_id = ray[:120]
+        if ray:
+            rec.edge_id = ray[:120]     # never request_id: it names Cloudflare's edge, not the provider's request
     return status, raw
 
 
@@ -484,14 +486,16 @@ def openrouter_complete(api_key: str, model: str, log: ProvenanceLog, *, base_ur
 
 def cloudflare_complete(api_key: str, model: str, log: ProvenanceLog, *, account_id: str,
                         base_url: str = "https://api.cloudflare.com/client/v4", timeout_s: float = 45.0,
-                        max_tokens: int = 512, max_response_bytes: int = MAX_RESPONSE_BYTES) -> Callable[[str], str]:
+                        max_tokens: int = 512, max_response_bytes: int = MAX_RESPONSE_BYTES,
+                        truncated_ok: bool = False) -> Callable[[str], str]:
     """`complete(prompt)` over Cloudflare Workers AI (`/accounts/<account>/ai/run/<model>`), with an API token.
 
     `account_id` is yours and is letters and digits only. `model` is a catalog name such as "@cf/meta/llama-3.1-8b-instruct".
     Older catalog models answer `{"response": text}` and do not say why the answer ended, so a cut-off answer cannot be told
     from a complete one: the record's `finish_reason` stays empty, and a decider that must not act on a truncated answer
     should use a provider that reports it. Newer models answer in the Chat Completions shape (`choices`), which is read with
-    the same exact rules as the OpenAI-compatible routes: one choice, finished with `stop`, one plain text message."""
+    the same exact rules as the OpenAI-compatible routes: one choice, finished with `stop`, one plain text message, and with
+    `truncated_ok` an answer that reports `length` is returned as the others are (UAI-2 Annex B item 3)."""
     if not api_key or not model or "?" in model or "#" in model or ".." in model:
         raise ValueError("an API token and a plain model name are needed")
     if not isinstance(account_id, str) or not account_id.isalnum():
@@ -516,12 +520,10 @@ def cloudflare_complete(api_key: str, model: str, log: ProvenanceLog, *, account
             rec.model_reported = str(result.get("model", ""))
             _usage(rec, result.get("usage"), "prompt_tokens", "completion_tokens")
             _request_id(rec, result.get("id"))
-            answer = _read_choice(rec, result, truncated_ok=False)
-            if not answer.strip():
-                raise Refused("provider", "the answer carries no text")
-            return answer
+            # an empty answer is still an answer, as on every other route (UAI-2 section 2.3, Annex B item 4)
+            return _read_choice(rec, result, truncated_ok=truncated_ok)
         text = result.get("response") if isinstance(result, dict) else None
-        if not isinstance(text, str) or not text.strip():
+        if not isinstance(text, str):
             raise Refused("provider", "the answer carries no text")
         _usage(rec, result.get("usage") if isinstance(result, dict) else None, "prompt_tokens", "completion_tokens")
         return text

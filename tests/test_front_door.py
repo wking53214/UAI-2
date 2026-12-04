@@ -214,6 +214,17 @@ def test_every_provider_answers_in_the_one_typed_shape(provider):
         stub.close()
 
 
+@pytest.mark.parametrize("provider", ALL)
+def test_a_cloudflare_edge_id_is_kept_apart_and_never_becomes_the_request_id(provider):
+    """UAI-2 Annex B item 7: cf-ray names Cloudflare's edge exchange, not the provider's request."""
+    stub = serving(provider, plain, {"cf-ray": "ray-123"})
+    try:
+        got = connected(provider, stub.url).model_provider().generate(request(provider))
+        assert got.request_id != "ray-123" and got.native_response["edge_id"] == "ray-123"
+    finally:
+        stub.close()
+
+
 @pytest.mark.parametrize("provider", [p for p in ALL if p != "cloudflare"])
 def test_the_bridge_returns_a_cut_off_answer_and_says_it_was_cut_off(provider):
     stub = answering(200, cut_off(provider))
