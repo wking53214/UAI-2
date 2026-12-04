@@ -39,6 +39,11 @@ Fixed
   conformance runner can now serve response headers (`serve.headers`); new suite case.
 
 Changed
+- UAI-2 wording, no behaviour change (outside AI review, Grok, 2026-12-04): section 3.5 and Annex A say the
+  "reports no ending" rule follows each answer's format, not the route; section 4.2 says a 200 whose body is an error
+  object is `invalid_response`, and `provider_error` is for a format's own unsuccessful-run field. Both implementations
+  already behaved so; three new suite cases hold it. `KNOWN_AMBIGUITIES.md` gains the deadline's last moment and
+  where `latency_ms` is measured.
 - Under `UAI_PROFILE=production` both receiver programs also require at least one `--revocation-authority`, and refuse one
   that is also a decider on `--trust`: a stolen key can sign its own rotation, and only a separate authority can revoke it
   and withdraw the successor it named (audit finding 8). Any profile refuses a `--revocation-authority` that is not an

@@ -29,7 +29,7 @@ The repository contains two layers with different maturity. They should be judge
 | Code | `uai/` (5 files), `cns_interop/providers.py` | `cns_interop/` (Python), `interop/node/` (Node) |
 | Written specification | [docs/interop/UAI-2.md](docs/interop/UAI-2.md), revision 1, written from the code | [docs/interop/UAI-1.md](docs/interop/UAI-1.md) |
 | Implementations | two, Python and Node (written from the specification), by the same project | two, Python and Node, written by the same project |
-| Conformance suite | 75 cases against a stand-in provider ([contracts/uai2/](contracts/uai2/README.md)) | 72 cases, covering the receive operation |
+| Conformance suite | 78 cases against a stand-in provider ([contracts/uai2/](contracts/uai2/README.md)) | 72 cases, covering the receive operation |
 | Wire version | none | `uai/1` |
 
 "UAI-2" is not a protocol version. It is the name of this repository and of the provider-interface work in it, whose
@@ -601,7 +601,7 @@ An independent implementer is likely to hit these. They are listed so the result
   capability. The author of the Go reader written from it listed nine places where a guess was needed
   ([interop/policy_go/README.md](interop/policy_go/README.md)).
 - **The provider interface (Layer A) specification is new and untested by anyone else.**
-  [docs/interop/UAI-2.md](docs/interop/UAI-2.md) was written from the one implementation. Its 75-case suite
+  [docs/interop/UAI-2.md](docs/interop/UAI-2.md) was written from the one implementation. Its 78-case suite
   ([contracts/uai2/](contracts/uai2/README.md)) covers the Annex B items settled on 2026-12-04 and leaves out the ones
   still open. A Node
   implementation written from the text passes it; it was written by the same project, so it is not outside review.

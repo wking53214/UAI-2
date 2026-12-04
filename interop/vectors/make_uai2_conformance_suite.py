@@ -165,6 +165,14 @@ def build() -> Dict[str, Any]:
                   _ok(route, status="unknown"), serve={"status": 200, "body": missing}))
         add(_case(f"{route}-answer-with-a-null-or-empty-ending-is-unknown", "answer", "2.4, 3.3, 3.4", route,
                   _ok(route, status="unknown"), serve={"status": 200, "body": empty}))
+    # Grok review 2026-12-04, decided the same day (D3): a 200 whose body is an error object, on a format with no field for
+    # an unsuccessful run, is not one text answer (section 4.2), so `invalid_response`, never `provider_error`.
+    errors_in_200 = {"anthropic": {"type": "error", "error": {"type": "overloaded_error", "message": "busy"}},
+                     "gemini": {"error": {"code": 400, "message": "bad", "status": "INVALID_ARGUMENT"}},
+                     "openai": {"error": {"type": "invalid_request_error", "message": "bad"}}}
+    for route, body in errors_in_200.items():
+        add(_case(f"{route}-error-object-in-a-200-is-invalid_response", "answer-refused", "3.3, 4.2", route,
+                  _fail("invalid_response"), serve={"status": 200, "body": body}))
     add(_case("anthropic-thinking-blocks-are-skipped", "answer", "3.3", "anthropic",
               _ok("anthropic", content="the answer"),
               serve={"status": 200, "body": _anthropic([{"type": "thinking", "thinking": "reasoning", "signature": "s"},

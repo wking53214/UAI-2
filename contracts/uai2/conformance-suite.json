@@ -1606,6 +1606,95 @@
   },
   {
    "basis": "specification",
+   "class": "answer-refused",
+   "expect": {
+    "failure": "invalid_response"
+   },
+   "model": "stand-in-model",
+   "name": "anthropic-error-object-in-a-200-is-invalid_response",
+   "request": {
+    "generation_settings": {},
+    "max_output_tokens": 512,
+    "model": "stand-in-model",
+    "system_instruction": "",
+    "user_messages": [
+     "Reply with the word hello."
+    ]
+   },
+   "route": "anthropic",
+   "serve": {
+    "body": {
+     "error": {
+      "message": "busy",
+      "type": "overloaded_error"
+     },
+     "type": "error"
+    },
+    "status": 200
+   },
+   "spec": "3.3, 4.2"
+  },
+  {
+   "basis": "specification",
+   "class": "answer-refused",
+   "expect": {
+    "failure": "invalid_response"
+   },
+   "model": "stand-in-model",
+   "name": "gemini-error-object-in-a-200-is-invalid_response",
+   "request": {
+    "generation_settings": {},
+    "max_output_tokens": 512,
+    "model": "stand-in-model",
+    "system_instruction": "",
+    "user_messages": [
+     "Reply with the word hello."
+    ]
+   },
+   "route": "gemini",
+   "serve": {
+    "body": {
+     "error": {
+      "code": 400,
+      "message": "bad",
+      "status": "INVALID_ARGUMENT"
+     }
+    },
+    "status": 200
+   },
+   "spec": "3.3, 4.2"
+  },
+  {
+   "basis": "specification",
+   "class": "answer-refused",
+   "expect": {
+    "failure": "invalid_response"
+   },
+   "model": "stand-in-model",
+   "name": "openai-error-object-in-a-200-is-invalid_response",
+   "request": {
+    "generation_settings": {},
+    "max_output_tokens": 512,
+    "model": "stand-in-model",
+    "system_instruction": "",
+    "user_messages": [
+     "Reply with the word hello."
+    ]
+   },
+   "route": "openai",
+   "serve": {
+    "body": {
+     "error": {
+      "message": "bad",
+      "type": "invalid_request_error"
+     }
+    },
+    "status": 200
+   },
+   "spec": "3.3, 4.2"
+  },
+  {
+   "basis": "specification",
    "class": "answer",
    "expect": {
     "response": {

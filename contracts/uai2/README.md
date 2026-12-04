@@ -79,10 +79,10 @@ Every case also gets these checks, whatever it expects:
 
 ## What the suite covers, and what it does not
 
-75 cases: 34 answers that must be returned (a normal answer on each of the six routes, six cut-off answers, the
+78 cases: 34 answers that must be returned (a normal answer on each of the six routes, six cut-off answers, the
 legacy Cloudflare shape, skipped reasoning blocks, an empty answer on each route and in the legacy Cloudflare shape,
-a Cloudflare edge id that is not a request id, and an answer that reports no ending, two ways on each route), 13 answers that must be refused, 5 HTTP status categories, 5
-transport rules, 4 key checks, and 14 request rules. 74 are decided by the
+a Cloudflare edge id that is not a request id, and an answer that reports no ending, two ways on each route), 16 answers that must be refused, 5 HTTP status categories, 5
+transport rules, 4 key checks, and 14 request rules. 77 are decided by the
 specification; one (the 262,144-byte size cap) by the reference, because revision 1 leaves the cap's value to the
 implementation.
 

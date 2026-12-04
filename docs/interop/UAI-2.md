@@ -2,7 +2,7 @@
 
 > **Status.** Revision 1, written 2026-12-02 from the code at commit `42ca34f`. It describes the interface as it is
 > implemented, so that someone else can implement it without reading the source. One implementation exists (Python,
-> `uai/` and `cns_interop/providers.py`). A conformance suite of 75 cases checks an implementation against this text
+> `uai/` and `cns_interop/providers.py`). A conformance suite of 78 cases checks an implementation against this text
 > ([contracts/uai2/](../../contracts/uai2/README.md)); the reference passes it. A second implementation (Node,
 > `interop/node/uai2.mjs`) was written on 2026-12-03 from this text and the suite, in an AI session run by the author,
 > without consulting the reference's source; it passes the suite too. It is separately written, by the same project,
@@ -156,10 +156,12 @@ to `unknown` if the answer is accepted at all.
 
 ### 3.5 Routes that do not report an ending
 
-Some routes never say why an answer ended (older Cloudflare Workers AI catalog models). On such a route an
-implementation MUST report `unknown`, never `complete`, and the caller cannot tell a cut-off answer from a whole one.
-An implementation SHOULD know which of its routes are like this and record it (the reference marks the route with
-`reports_finish=False` in `uai/connect.py`).
+Some answer formats never say why an answer ended (the older Cloudflare Workers AI answer, `{"response": text}`).
+For such an answer an implementation MUST report `unknown`, never `complete`, and the caller cannot tell a cut-off
+answer from a whole one. The rule follows the format of each answer, not the route: a route that can answer in both
+formats (Cloudflare Workers AI) reads an answer in a format that reports its ending under sections 3.3 and 3.4 (Annex
+B item 3). An implementation SHOULD know which of its routes can answer in a format like this and record it (the
+reference marks the route with `reports_finish=False` in `uai/connect.py`).
 
 ## 4. Failures
 
@@ -191,8 +193,11 @@ library or the HTTP stack raised (whose fields can hold headers, addresses or ke
 | `http_error` | the provider answered any other status outside 200 to 299 |
 | `response_too_large` | the answer was larger than the size cap (section 8) |
 | `invalid_response` | the provider answered, but not with exactly one text answer that ended acceptably (section 3.3). This includes an answer that is not JSON, a blocked or filtered answer, and a provider's refusal |
-| `provider_error` | the provider reported an unsuccessful run in its own envelope, or the implementation failed in a way it cannot place |
+| `provider_error` | the provider reported an unsuccessful run in a field its answer format defines for that (Cloudflare Workers AI's `success: false`), or the implementation failed in a way it cannot place |
 | `identity_mismatch` | the response's labels differ from the configured ones (section 5) |
+
+A status between 200 and 299 whose body carries an error object instead of an answer, on a format with no field for
+an unsuccessful run, is `invalid_response`: it is not exactly one text answer.
 
 An implementation MUST NOT invent a new category for a failure that fits one above. A new category is a change to
 this specification. A caller that meets a category it does not know MUST treat it as a failure, not a success.
@@ -299,7 +304,7 @@ limit field carries 512 in the portable profile.
 | `openai` | `openai` | `OPENAI_API_KEY` | `/v1/chat/completions`, bearer token | `model`, `messages` with one user turn, `max_tokens` | `max_tokens` | `model` | `id` | yes (`finish_reason`) |
 | `copilot-azure` (also `copilot`) | `copilot-azure-openai` | `AZURE_OPENAI_API_KEY`, plus `AZURE_OPENAI_ENDPOINT` | `<resource>/openai/deployments/<deployment>/chat/completions?api-version=2024-10-21`, header `api-key` | as `openai`, without `model` | `max_tokens` | `model` | `id` | yes (`finish_reason`) |
 | `groq` | `groq` | `GROQ_API_KEY` | `/openai/v1/chat/completions`, bearer token | as `openai` | `max_tokens` | `model` | `id` | yes (`finish_reason`) |
-| `cloudflare` | `cloudflare-workers-ai` | `CLOUDFLARE_API_TOKEN`, plus `CLOUDFLARE_ACCOUNT_ID` | `/client/v4/accounts/<account>/ai/run/<model>`, bearer token | `messages` with one user turn, `max_tokens` | `max_tokens` | `result.model` (newer models only) | `result.id`, else the `cf-ray` header | newer models only; the route is marked as not reporting |
+| `cloudflare` | `cloudflare-workers-ai` | `CLOUDFLARE_API_TOKEN`, plus `CLOUDFLARE_ACCOUNT_ID` | `/client/v4/accounts/<account>/ai/run/<model>`, bearer token | `messages` with one user turn, `max_tokens` | `max_tokens` | `result.model` (newer models only) | `result.id`, else the `cf-ray` header | in the newer Chat Completions shape (`finish_reason`); the older shape reports nothing (section 3.5), so the route is marked as not reporting |
 
 Usage counts are read from `usage.input_tokens` and `usage.output_tokens` (Anthropic), `usageMetadata.promptTokenCount`
 and `usageMetadata.candidatesTokenCount` (Gemini), and `prompt_tokens` and `completion_tokens` (the rest).
