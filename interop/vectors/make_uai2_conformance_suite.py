@@ -183,6 +183,16 @@ def build() -> Dict[str, Any]:
     add(_case("gemini-answer-with-a-byte-order-mark-is-invalid_response", "answer-refused", "3.3, 4.2", "gemini",
               _fail("invalid_response"),
               serve={"status": 200, "bytes_hex": "efbbbf" + json.dumps(_gemini()).encode("utf-8").hex()}))
+    # Same review (D5): an object that names a key twice is refused (section 3.3), so the answer never depends on whether a
+    # parser keeps the first value, keeps the last or refuses. Each case would otherwise read as a plain answer.
+    twice = {"anthropic": json.dumps(_anthropic()).replace('"stop_reason": "end_turn"',
+                                                           '"stop_reason": "max_tokens", "stop_reason": "end_turn"'),
+             "gemini": json.dumps(_gemini()).replace('"text": "hello"', '"text": "goodbye", "text": "hello"'),
+             "openai": json.dumps(_chat()).replace('"content": "hello"', '"content": "goodbye", "content": "hello"'),
+             "cloudflare": '{"result": {"response": "goodbye"}, ' + json.dumps(_cf_chat())[1:]}
+    for route, text in twice.items():
+        add(_case(f"{route}-answer-that-repeats-a-key-is-invalid_response", "answer-refused", "3.3, 4.2", route,
+                  _fail("invalid_response"), serve={"status": 200, "text": text}))
     add(_case("anthropic-thinking-blocks-are-skipped", "answer", "3.3", "anthropic",
               _ok("anthropic", content="the answer"),
               serve={"status": 200, "body": _anthropic([{"type": "thinking", "thinking": "reasoning", "signature": "s"},

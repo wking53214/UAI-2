@@ -15,6 +15,9 @@ Removed
   Breaking for any outside code that relied on the old path; nothing in this repository did.
 
 Fixed
+- UAI-2 Annex B item 12 (same review): a provider's answer in which one JSON object names a key twice fails
+  with `invalid_response` in both implementations, on the decision path as well, instead of being read with the
+  last value kept. Section 3.3 now says so. Four new suite cases; both implementations failed all four.
 - UAI-2 Annex B item 11 (a probe extending an outside AI hostile-input review, Grok, 2026-12-04): the Node
   implementation decodes a provider's answer as strict UTF-8. A body with bytes that are not UTF-8 fails with
   `invalid_response` instead of being returned as `complete` with U+FFFD in place of each bad byte. Section 3.3 now

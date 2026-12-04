@@ -251,6 +251,20 @@ def _secrets_in(headers: Dict[str, str]) -> Tuple[str, ...]:
     return tuple(out)
 
 
+class _DuplicateKey(ValueError):
+    """A JSON object in a provider's answer names one key twice (UAI-2 section 3.3, Annex B item 12)."""
+
+
+def _no_duplicate_keys(pairs: List[Tuple[str, Any]]) -> Dict[str, Any]:
+    """An object hook that refuses a repeated key, so no parser's first-wins or last-wins choice picks the answer."""
+    out: Dict[str, Any] = {}
+    for key, value in pairs:
+        if key in out:
+            raise _DuplicateKey(key)
+        out[key] = value
+    return out
+
+
 def _read_json(status: int, raw: bytes, max_bytes: int, *, detail_secrets: Optional[Tuple[str, ...]] = None) -> Dict[str, Any]:
     if len(raw) > max_bytes:
         raise _refused(f"the provider's answer is larger than {max_bytes} bytes", "response_too_large")
@@ -262,7 +276,9 @@ def _read_json(status: int, raw: bytes, max_bytes: int, *, detail_secrets: Optio
         raise _refused(f"the provider answered HTTP {status}" + suffix,
                        {401: "authentication", 403: "permission"}.get(status, "http_error"))
     try:
-        value = json.loads(raw.decode("utf-8"))
+        value = json.loads(raw.decode("utf-8"), object_pairs_hook=_no_duplicate_keys)
+    except _DuplicateKey:
+        raise _refused("the provider's answer repeats a key in one object", "invalid_response") from None
     except (ValueError, UnicodeDecodeError):
         raise _refused("the provider's answer is not JSON", "invalid_response") from None
     if not isinstance(value, dict):

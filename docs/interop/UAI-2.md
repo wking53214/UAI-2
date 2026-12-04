@@ -2,7 +2,7 @@
 
 > **Status.** Revision 1, written 2026-12-02 from the code at commit `42ca34f`. It describes the interface as it is
 > implemented, so that someone else can implement it without reading the source. One implementation exists (Python,
-> `uai/` and `cns_interop/providers.py`). A conformance suite of 83 cases checks an implementation against this text
+> `uai/` and `cns_interop/providers.py`). A conformance suite of 87 cases checks an implementation against this text
 > ([contracts/uai2/](../../contracts/uai2/README.md)); the reference passes it. A second implementation (Node,
 > `interop/node/uai2.mjs`) was written on 2026-12-03 from this text and the suite, in an AI session run by the author,
 > without consulting the reference's source; it passes the suite too. It is separately written, by the same project,
@@ -141,7 +141,9 @@ is exactly one text answer:
   a refusal, an error) MUST fail.
 
 The answer body MUST be valid UTF-8 with no byte order mark. A body that is not MUST fail with
-`invalid_response`; an implementation MUST NOT replace the bytes it cannot decode and return the rest.
+`invalid_response`; an implementation MUST NOT replace the bytes it cannot decode and return the rest. A body in
+which one JSON object names the same key twice MUST also fail with `invalid_response`, whichever value a parser
+would keep.
 
 A cut-off answer is returned with status `max_tokens`, not refused, because the profile delivers text, not a
 decision. A caller that must not act on part of an answer MUST check `completion_status`.
@@ -382,6 +384,11 @@ implementation's own tests cover it. Item 5, a path only the Python reference ha
    Section 3.3 now says the body MUST be valid UTF-8 with no byte order mark. Node decodes strictly, as the
    reference did. Suite cases `<route>-answer-that-is-not-utf-8-is-invalid_response` and
    `gemini-answer-with-a-byte-order-mark-is-invalid_response`.
+12. **Settled 2026-12-04, in the text and both implementations.** Found by the same hostile-input review. A body
+   whose object named a key twice was read by both implementations, each keeping the last value, so two `stop_reason`
+   or two `content` fields gave an answer chosen by the parser; a parser that keeps the first value or refuses would
+   have returned something else. Section 3.3 now refuses such a body with `invalid_response`, and both
+   implementations do, on the decision path as well. Suite cases `<route>-answer-that-repeats-a-key-is-invalid_response`.
 
 ### Open items for later revisions
 
