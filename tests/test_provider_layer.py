@@ -195,7 +195,7 @@ SHAPES = {
              "cut off": {"choices": [{"finish_reason": "length", "message": {"role": "assistant", "content": '{"verdict":"pass"'}}]}},
     "cloudflare": {"unsuccessful": {"success": False, "errors": [{"message": "no"}], "result": None},
                    "success is not true": {"success": "true", "result": {"response": "x"}},
-                   "no result": {"success": True}, "no text": {"success": True, "result": {"response": ""}},
+                   "no result": {"success": True}, "no text": {"success": True, "result": {"usage": {}}},
                    "text is not text": {"success": True, "result": {"response": ["x"]}}},
 }
 
@@ -576,7 +576,6 @@ def test_a_cloudflare_chat_completions_answer_is_read_and_says_it_finished():
     ([chat_choice(None)], "not one assistant text message"),
     ([chat_choice("ok", refusal="no")], "tool call or a refusal"),
     ([chat_choice("ok", function_call={"name": "f"})], "tool call or a refusal"),
-    ([chat_choice("   ")], "carries no text"),
 ])
 def test_a_cloudflare_chat_completions_answer_that_is_not_exactly_one_finished_text_is_refused(choices, why):
     stub, log, complete = cloudflare_with(cloudflare_chat(choices))
@@ -585,6 +584,17 @@ def test_a_cloudflare_chat_completions_answer_that_is_not_exactly_one_finished_t
             complete("p")
     finally:
         stub.close()
+
+
+@pytest.mark.parametrize("text", ["", "   "])
+def test_an_empty_cloudflare_answer_is_returned_in_either_shape_as_on_every_other_route(text):
+    """UAI-2 section 2.3 and Annex B item 4: an empty answer is an answer, not a malformed one."""
+    for body in (cloudflare_chat([chat_choice(text)]), {"success": True, "result": {"response": text}}):
+        stub, log, complete = cloudflare_with(body)
+        try:
+            assert complete("p") == text and log.records[0].outcome != "rejected"
+        finally:
+            stub.close()
 
 
 # ------------------------------------------------------------------------------------- OpenRouter specifics

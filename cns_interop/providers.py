@@ -518,12 +518,10 @@ def cloudflare_complete(api_key: str, model: str, log: ProvenanceLog, *, account
             rec.model_reported = str(result.get("model", ""))
             _usage(rec, result.get("usage"), "prompt_tokens", "completion_tokens")
             _request_id(rec, result.get("id"))
-            answer = _read_choice(rec, result, truncated_ok=truncated_ok)
-            if not answer.strip():
-                raise Refused("provider", "the answer carries no text")
-            return answer
+            # an empty answer is still an answer, as on every other route (UAI-2 section 2.3, Annex B item 4)
+            return _read_choice(rec, result, truncated_ok=truncated_ok)
         text = result.get("response") if isinstance(result, dict) else None
-        if not isinstance(text, str) or not text.strip():
+        if not isinstance(text, str):
             raise Refused("provider", "the answer carries no text")
         _usage(rec, result.get("usage") if isinstance(result, dict) else None, "prompt_tokens", "completion_tokens")
         return text

@@ -8,6 +8,9 @@ Fixed
 - UAI-2 Annex B item 3: on the Cloudflare Workers AI route, a newer model's answer that reports `length` is returned with
   `max_tokens` in the portable profile, as sections 3.3 and 3.4 say, instead of failing as `invalid_response`. New suite
   case; the Python reference failed it, Node passed it.
+- UAI-2 Annex B item 4: on the Cloudflare Workers AI route, an empty answer is returned, in either answer shape, as on
+  every other route (section 2.3: `content` MAY be empty), instead of failing as `invalid_response`. Seven new suite
+  cases, one per route plus the older Cloudflare shape; the Python reference failed the two Cloudflare ones.
 
 Changed
 - Under `UAI_PROFILE=production` both receiver programs also require at least one `--revocation-authority`, and refuse one

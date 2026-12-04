@@ -329,8 +329,11 @@ none of these, so the two implementations can differ there and both pass.
    ending, so a newer model that said `length` was failed with `invalid_response`. Sections 3.3 and 3.4 decide it: that
    answer did report its ending and is returned with `max_tokens`, as Node already did. Only the older answer shape,
    which reports nothing, is section 3.5. Suite case `cloudflare-chat-shape-cut-off-answer-is-returned-as-max_tokens`.
-4. **Empty answers are treated differently by route.** Cloudflare Workers AI fails an answer with no text; the
-   other routes return an empty `content` with status `complete`.
+4. **Settled 2026-12-04, in the reference.** Cloudflare Workers AI failed an answer with no text while the other
+   routes returned an empty `content`. Section 2.3 decides it: `content` MAY be empty, so an empty answer is returned
+   on every route and in both Cloudflare shapes, as Node already did. The decision path is unaffected: its strict
+   reader refuses empty text as it refuses any reply that is not the expected JSON. Suite cases
+   `<route>-empty-answer-is-returned` and `cloudflare-legacy-empty-answer-is-returned-as-unknown`.
 5. **A plain text result becomes `complete`.** `PortableTextProvider` accepts a provider function that returns bare
    text and labels it `complete` without any report from the provider. Its own comment calls this a temporary path.
    It conflicts with section 2.4 and should be removed once nothing uses it.

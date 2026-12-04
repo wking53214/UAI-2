@@ -127,6 +127,17 @@ def build() -> Dict[str, Any]:
     # and 3.4 apply as on any other route; only the older shape, which reports nothing, is section 3.5.
     add(_case("cloudflare-chat-shape-cut-off-answer-is-returned-as-max_tokens", "answer", "3.3, 3.4, 3.5", "cloudflare",
               _ok("cloudflare", status="max_tokens"), serve={"status": 200, "body": _cf_chat(finish="length")}))
+    # Annex B item 4 (settled 2026-12-04): section 2.3 says content MAY be empty, so an empty answer is returned on every
+    # route and both Cloudflare shapes, never failed.
+    empty = {"anthropic": _anthropic(content=[{"type": "text", "text": ""}]), "gemini": _gemini(text=""),
+             "openai": _chat(text=""), "copilot-azure": _chat(text=""), "groq": _chat(text=""),
+             "cloudflare": _cf_chat(text="")}
+    for route, body in empty.items():
+        add(_case(f"{route}-empty-answer-is-returned", "answer", "2.3, 3.3", route, _ok(route, content=""),
+                  serve={"status": 200, "body": body}))
+    add(_case("cloudflare-legacy-empty-answer-is-returned-as-unknown", "answer", "2.3, 2.4, 3.5", "cloudflare",
+              _ok("cloudflare", status="unknown", content="", request_id=None),
+              serve={"status": 200, "body": _cf_legacy(text="")}))
     add(_case("cloudflare-legacy-answer-without-an-ending-is-unknown", "answer", "2.4, 3.4, 3.5", "cloudflare",
               _ok("cloudflare", status="unknown", request_id=None), serve={"status": 200, "body": _cf_legacy()}))
     add(_case("anthropic-thinking-blocks-are-skipped", "answer", "3.3", "anthropic",

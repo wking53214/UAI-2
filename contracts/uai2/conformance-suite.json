@@ -526,6 +526,368 @@
    "class": "answer",
    "expect": {
     "response": {
+     "completion_status": "complete",
+     "content": "",
+     "model": "stand-in-model",
+     "provider": "anthropic",
+     "request_id": "msg_stand_in_1",
+     "usage": {
+      "input_tokens": 7,
+      "output_tokens": 2
+     }
+    }
+   },
+   "model": "stand-in-model",
+   "name": "anthropic-empty-answer-is-returned",
+   "request": {
+    "generation_settings": {},
+    "max_output_tokens": 512,
+    "model": "stand-in-model",
+    "system_instruction": "",
+    "user_messages": [
+     "Reply with the word hello."
+    ]
+   },
+   "route": "anthropic",
+   "serve": {
+    "body": {
+     "content": [
+      {
+       "text": "",
+       "type": "text"
+      }
+     ],
+     "id": "msg_stand_in_1",
+     "model": "stand-in-model",
+     "role": "assistant",
+     "stop_reason": "end_turn",
+     "type": "message",
+     "usage": {
+      "input_tokens": 7,
+      "output_tokens": 2
+     }
+    },
+    "status": 200
+   },
+   "spec": "2.3, 3.3"
+  },
+  {
+   "basis": "specification",
+   "class": "answer",
+   "expect": {
+    "response": {
+     "completion_status": "complete",
+     "content": "",
+     "model": "stand-in-model",
+     "provider": "google",
+     "request_id": "gemini-stand-in-1",
+     "usage": {
+      "input_tokens": 7,
+      "output_tokens": 2
+     }
+    }
+   },
+   "model": "stand-in-model",
+   "name": "gemini-empty-answer-is-returned",
+   "request": {
+    "generation_settings": {},
+    "max_output_tokens": 512,
+    "model": "stand-in-model",
+    "system_instruction": "",
+    "user_messages": [
+     "Reply with the word hello."
+    ]
+   },
+   "route": "gemini",
+   "serve": {
+    "body": {
+     "candidates": [
+      {
+       "content": {
+        "parts": [
+         {
+          "text": ""
+         }
+        ],
+        "role": "model"
+       },
+       "finishReason": "STOP"
+      }
+     ],
+     "modelVersion": "stand-in-model",
+     "responseId": "gemini-stand-in-1",
+     "usageMetadata": {
+      "candidatesTokenCount": 2,
+      "promptTokenCount": 7
+     }
+    },
+    "status": 200
+   },
+   "spec": "2.3, 3.3"
+  },
+  {
+   "basis": "specification",
+   "class": "answer",
+   "expect": {
+    "response": {
+     "completion_status": "complete",
+     "content": "",
+     "model": "stand-in-model",
+     "provider": "openai",
+     "request_id": "chatcmpl-stand-in-1",
+     "usage": {
+      "input_tokens": 7,
+      "output_tokens": 2
+     }
+    }
+   },
+   "model": "stand-in-model",
+   "name": "openai-empty-answer-is-returned",
+   "request": {
+    "generation_settings": {},
+    "max_output_tokens": 512,
+    "model": "stand-in-model",
+    "system_instruction": "",
+    "user_messages": [
+     "Reply with the word hello."
+    ]
+   },
+   "route": "openai",
+   "serve": {
+    "body": {
+     "choices": [
+      {
+       "finish_reason": "stop",
+       "index": 0,
+       "message": {
+        "content": "",
+        "role": "assistant"
+       }
+      }
+     ],
+     "id": "chatcmpl-stand-in-1",
+     "model": "stand-in-model",
+     "object": "chat.completion",
+     "usage": {
+      "completion_tokens": 2,
+      "prompt_tokens": 7
+     }
+    },
+    "status": 200
+   },
+   "spec": "2.3, 3.3"
+  },
+  {
+   "basis": "specification",
+   "class": "answer",
+   "expect": {
+    "response": {
+     "completion_status": "complete",
+     "content": "",
+     "model": "stand-in-model",
+     "provider": "copilot-azure-openai",
+     "request_id": "chatcmpl-stand-in-1",
+     "usage": {
+      "input_tokens": 7,
+      "output_tokens": 2
+     }
+    }
+   },
+   "model": "stand-in-model",
+   "name": "copilot-azure-empty-answer-is-returned",
+   "request": {
+    "generation_settings": {},
+    "max_output_tokens": 512,
+    "model": "stand-in-model",
+    "system_instruction": "",
+    "user_messages": [
+     "Reply with the word hello."
+    ]
+   },
+   "route": "copilot-azure",
+   "serve": {
+    "body": {
+     "choices": [
+      {
+       "finish_reason": "stop",
+       "index": 0,
+       "message": {
+        "content": "",
+        "role": "assistant"
+       }
+      }
+     ],
+     "id": "chatcmpl-stand-in-1",
+     "model": "stand-in-model",
+     "object": "chat.completion",
+     "usage": {
+      "completion_tokens": 2,
+      "prompt_tokens": 7
+     }
+    },
+    "status": 200
+   },
+   "spec": "2.3, 3.3"
+  },
+  {
+   "basis": "specification",
+   "class": "answer",
+   "expect": {
+    "response": {
+     "completion_status": "complete",
+     "content": "",
+     "model": "stand-in-model",
+     "provider": "groq",
+     "request_id": "chatcmpl-stand-in-1",
+     "usage": {
+      "input_tokens": 7,
+      "output_tokens": 2
+     }
+    }
+   },
+   "model": "stand-in-model",
+   "name": "groq-empty-answer-is-returned",
+   "request": {
+    "generation_settings": {},
+    "max_output_tokens": 512,
+    "model": "stand-in-model",
+    "system_instruction": "",
+    "user_messages": [
+     "Reply with the word hello."
+    ]
+   },
+   "route": "groq",
+   "serve": {
+    "body": {
+     "choices": [
+      {
+       "finish_reason": "stop",
+       "index": 0,
+       "message": {
+        "content": "",
+        "role": "assistant"
+       }
+      }
+     ],
+     "id": "chatcmpl-stand-in-1",
+     "model": "stand-in-model",
+     "object": "chat.completion",
+     "usage": {
+      "completion_tokens": 2,
+      "prompt_tokens": 7
+     }
+    },
+    "status": 200
+   },
+   "spec": "2.3, 3.3"
+  },
+  {
+   "basis": "specification",
+   "class": "answer",
+   "expect": {
+    "response": {
+     "completion_status": "complete",
+     "content": "",
+     "model": "stand-in-model",
+     "provider": "cloudflare-workers-ai",
+     "request_id": "chatcmpl-stand-in-1",
+     "usage": {
+      "input_tokens": 7,
+      "output_tokens": 2
+     }
+    }
+   },
+   "model": "stand-in-model",
+   "name": "cloudflare-empty-answer-is-returned",
+   "request": {
+    "generation_settings": {},
+    "max_output_tokens": 512,
+    "model": "stand-in-model",
+    "system_instruction": "",
+    "user_messages": [
+     "Reply with the word hello."
+    ]
+   },
+   "route": "cloudflare",
+   "serve": {
+    "body": {
+     "errors": [],
+     "messages": [],
+     "result": {
+      "choices": [
+       {
+        "finish_reason": "stop",
+        "index": 0,
+        "message": {
+         "content": "",
+         "role": "assistant"
+        }
+       }
+      ],
+      "id": "chatcmpl-stand-in-1",
+      "model": "stand-in-model",
+      "object": "chat.completion",
+      "usage": {
+       "completion_tokens": 2,
+       "prompt_tokens": 7
+      }
+     },
+     "success": true
+    },
+    "status": 200
+   },
+   "spec": "2.3, 3.3"
+  },
+  {
+   "basis": "specification",
+   "class": "answer",
+   "expect": {
+    "response": {
+     "completion_status": "unknown",
+     "content": "",
+     "model": "stand-in-model",
+     "provider": "cloudflare-workers-ai",
+     "request_id": null,
+     "usage": {
+      "input_tokens": 7,
+      "output_tokens": 2
+     }
+    }
+   },
+   "model": "stand-in-model",
+   "name": "cloudflare-legacy-empty-answer-is-returned-as-unknown",
+   "request": {
+    "generation_settings": {},
+    "max_output_tokens": 512,
+    "model": "stand-in-model",
+    "system_instruction": "",
+    "user_messages": [
+     "Reply with the word hello."
+    ]
+   },
+   "route": "cloudflare",
+   "serve": {
+    "body": {
+     "errors": [],
+     "messages": [],
+     "result": {
+      "response": "",
+      "usage": {
+       "completion_tokens": 2,
+       "prompt_tokens": 7
+      }
+     },
+     "success": true
+    },
+    "status": 200
+   },
+   "spec": "2.3, 2.4, 3.5"
+  },
+  {
+   "basis": "specification",
+   "class": "answer",
+   "expect": {
+    "response": {
      "completion_status": "unknown",
      "content": "hello",
      "model": "stand-in-model",
