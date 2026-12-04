@@ -81,8 +81,8 @@ Both live in this one repository.
 |---|---|---|
 | What it is | the signed decision protocol; wire version `uai/1` | the name of this repository, and of the provider-neutral model interface in it (package `uai`, first written as modules named `uai2_*`) |
 | What it establishes | an envelope format, identity by public key, trust chosen by the receiver, a request and decision exchange with selective disclosure, replay refusal, stable refusal codes | one typed request and response for several providers; uniform failure categories; a record of each provider call; the path from a model's answer to a signed UAI-1 decision |
-| Specification | [docs/interop/UAI-1.md](docs/interop/UAI-1.md) | [docs/interop/UAI-2.md](docs/interop/UAI-2.md), revision 1, written from the code; not yet reviewed or tested against a second implementation |
-| Implementations | two, Python (`cns_interop/`) and Node (`interop/node/`), separately written by the same project | one, Python (`uai/`, `cns_interop/providers.py`) |
+| Specification | [docs/interop/UAI-1.md](docs/interop/UAI-1.md) | [docs/interop/UAI-2.md](docs/interop/UAI-2.md), revision 1, written from the code; not yet reviewed outside the project |
+| Implementations | two, Python (`cns_interop/`) and Node (`interop/node/`), separately written by the same project | two, Python (`uai/`, `cns_interop/providers.py`) and Node (`interop/node/uai2.mjs`, written from the specification), separately written by the same project |
 | Conformance suite | 72 cases, covering how a receiver reads and checks a message | 52 cases against a stand-in provider ([contracts/uai2/](contracts/uai2/README.md)) |
 | History | developed in the CNS repository, moved here unchanged on 2026-11-11 ([IMPORTED_FROM_CNS.md](IMPORTED_FROM_CNS.md)) | begun here on 2026-11-06 |
 
@@ -186,8 +186,8 @@ open item, and an honest answer may be "a particular combination, and a rule abo
   exchange, disclosure, grants, or ledger behaviour under failure.
 - **The provider interface is narrow.** One user message, no system instruction, a fixed output limit, text only.
   No streaming, tools or conversation. Its specification ([docs/interop/UAI-2.md](docs/interop/UAI-2.md)) was
-  written from the one implementation. A 52-case conformance suite checks it against a stand-in provider; there is
-  no second implementation.
+  written from the one implementation. A 52-case conformance suite checks it against a stand-in provider. A second
+  implementation (Node) was written from the specification and passes it, but by the same project, not independently.
 - **Two of six routes have never been run live, and the front door never has.** The live runs called the provider
   clients directly. The single entry point, the typed interface and the signed record of a provider call have been
   exercised only against stand-ins.
