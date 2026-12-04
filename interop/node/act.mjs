@@ -24,6 +24,11 @@
 //   UAI_PROFILE=production is enforced exactly as act.py enforces it, before any file or table is touched: the postgres
 //   ledger (sqlite is refused as config, exit 2), --policy-backend postgres (host-local withdrawals and audit are refused as
 //   config; --decision-only is refused), and --max-clock-skew-ms (required).
+//   [--revocations <file> [--revocation-authority <id>[,<id>]] [--max-revocation-age-ms <ms>]]: this receiver's signed
+//   revocation list, exactly as act.py reads it: one JSON object {"refreshed_at": <ms>, "statements": [<statement>, ...]}.
+//   A revoked or rotated-away decider is refused (untrusted); a list refreshed longer ago than the maximum age is refused
+//   (unavailable); a statement that cannot be read in full, a malformed file, or a refreshed_at later than this receiver's
+//   clock stops the start (config, exit 2). UAI_PROFILE=production requires --revocations and --max-revocation-age-ms.
 
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -64,6 +69,25 @@ function auditedClock(cfg, trusted) {
   const sync = f.sync;
   f.sync = () => { try { return sync(); } catch (e) { if (e instanceof U.Refused) auditRefusal(cfg, e.code, e.reason, "decision"); throw e; } };
   return f;
+}
+
+// The receiver's revocation list, read in full or not at all (an Error, so the start is refused as config), as act.py.
+function revocationStore(cfg, now) {
+  if (!cfg.revocations) return null;
+  let doc;
+  try { doc = U.strictParse(readFileSync(cfg.revocations, "utf8")); }
+  catch (e) { if (e instanceof U.Refused) throw new Error(`the revocations file is not strict JSON (${e.code}: ${e.reason})`); throw e; }
+  const ok = doc !== null && typeof doc === "object" && !Array.isArray(doc) && Object.keys(doc).sort().join() === "refreshed_at,statements";
+  if (!ok || !Number.isSafeInteger(doc.refreshed_at) || doc.refreshed_at < 0 || !Array.isArray(doc.statements)) throw new Error("a revocations file is exactly refreshed_at (ms) and statements (a list of signed revocation statements)");
+  if (doc.refreshed_at > now) throw new Error("the revocations file says it was refreshed later than this receiver's clock");
+  const authorities = String(cfg["revocation-authority"] ?? "").split(",").filter(Boolean);
+  const store = new U.RevocationStore();
+  doc.statements.forEach((wire, i) => {
+    try { store.accept(wire, { authorities, now }); }
+    catch (e) { throw new Error(`statement ${i} in the revocations file was refused (${e.code ?? e.name}: ${e.reason ?? e.message}); this receiver does not start on a list it cannot read in full`); }
+  });
+  store.markFresh(doc.refreshed_at);
+  return store;
 }
 
 function parse(argv) {
@@ -112,6 +136,9 @@ function main() {
     if (!shared) return refuseStartup(cfg, "config", "the production profile does not accept host-local withdrawals and audit; use --policy-backend postgres");
     if (maxSkew === null) return refuseStartup(cfg, "config", "the production profile judges message lifetimes by the ledger database's clock: give --max-clock-skew-ms (strictly below the ledger's 120000 ms retention window)");
   }
+  const maxRevAge = cfg["max-revocation-age-ms"] === undefined ? null : Number(cfg["max-revocation-age-ms"]);
+  if ((cfg["revocation-authority"] !== undefined || maxRevAge !== null) && !cfg.revocations) return refuseStartup(cfg, "config", "--revocation-authority and --max-revocation-age-ms belong to --revocations");
+  if (maxRevAge !== null && (!Number.isSafeInteger(maxRevAge) || maxRevAge < 0)) return refuseStartup(cfg, "config", "--max-revocation-age-ms is a non-negative number of ms");
   const policy = (shared ? ["grants", "action"] : ["grants", "grant-store", "action", "audit"]).map((k) => cfg[k]);
   if (cfg["decision-only"]) {
     if (policy.some(Boolean) || cfg["permit-ledger"]) return refuseStartup(cfg, "config", "--decision-only cannot be combined with receiver policy options");
@@ -125,6 +152,9 @@ function main() {
     decisions = ledgerFor("decisions");
     if (maxSkew !== null) { const trusted = new P.TrustedClock(decisions, maxSkew, { keepMs: decisions.keepMs }); trusted.sync(); clock = auditedClock(cfg, trusted); }
   } catch (e) { return e instanceof U.Refused ? refuseStartup(cfg, e.code, e.reason) : refuseStartup(cfg, "config", e.message); }
+  // After the ledger and clock checks, as act.py, so a refusal about the database or its clock is still reported first.
+  // Publishing the policy reads no job, so it needs no revocation list.
+  if (PRODUCTION && cfg["publish-policy"] === undefined && (!cfg.revocations || maxRevAge === null)) return refuseStartup(cfg, "config", "the production profile does not act without a revocation list: give --revocations and --max-revocation-age-ms");
   const stdin = readFileSync(0);
   let guard;
   try {
@@ -148,7 +178,8 @@ function main() {
     }
     guard = new U.RemoteDecisionGuard((a) => { if (!Array.isArray(a) || a.length !== 2 || !a.every((x) => typeof x === "string")) throw new Error("an artifact here is [identity, digest]"); return a; }, {
       actingFor: cfg["acting-for"], capability: [cfg.capability, Number(cfg["capability-version"])],
-      trust: new U.PinnedTrust(cfg.trust.split(",").filter(Boolean)), ledger: decisions, clock,
+      trust: new U.PinnedTrust(cfg.trust.split(",").filter(Boolean), [], { revocations: revocationStore(cfg, clock()), maxStalenessMs: maxRevAge }),
+      ledger: decisions, clock,
       grants: table, action: cfg["decision-only"] ? null : cfg.action });
   } catch (e) { return e instanceof U.Refused ? refuseStartup(cfg, e.code, e.reason) : refuseStartup(cfg, "config", e.message); }
   let job;
