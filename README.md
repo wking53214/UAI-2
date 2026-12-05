@@ -19,6 +19,7 @@ unproven, and how to check or break it. It asks for independent evaluation, not 
 | what depends on CNS and what does not | [UAI_CNS_INTEGRATION_BOUNDARY.md](UAI_CNS_INTEGRATION_BOUNDARY.md) |
 | each claim and its evidence | [CLAIM_EVIDENCE_CROSSWALK.md](CLAIM_EVIDENCE_CROSSWALK.md) |
 | to implement it yourself | [docs/interop/implementers/README.md](docs/interop/implementers/README.md) |
+| to implement UAI-2 from outside the project, and report back | [docs/interop/CALL_FOR_IMPLEMENTERS.md](docs/interop/CALL_FOR_IMPLEMENTERS.md) |
 
 ## Role within ≡TACK
 

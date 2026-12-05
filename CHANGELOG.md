@@ -5,6 +5,8 @@ The wire format has its own version (`uai/1`) and does not change with the packa
 ## 0.1.0 (not yet tagged)
 
 Added
+- `docs/interop/CALL_FOR_IMPLEMENTERS.md`: a public call for a person or team outside the project to implement UAI-2
+  from the kit alone and send back the report, with what counts as independent and what the project does with it.
 - `contracts/uai2/README.md` gains "Library defaults that break the text": how the default JSON handling of
   Python, JavaScript and Go differs from section 3.3 (repeated keys, bytes that are not UTF-8, a byte order mark, lone
   surrogates, truth tests on fields that fail when present), each checked on 2026-12-05.
