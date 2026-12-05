@@ -368,6 +368,55 @@ def test_an_answer_that_reports_no_ending_is_refused_on_the_decision_path_and_re
         stub.close()
 
 
+@pytest.mark.parametrize("provider", ALL_ROUTES)
+def test_an_answer_that_repeats_a_key_is_refused_on_both_paths(provider):
+    """Hostile-input review D5 (2026-12-04), UAI-2 Annex B item 12: a repeated key would let the parser choose the
+    answer, so it is refused whether the caller wants a decision or text. The first top-level key is given twice, null
+    first, so a last-wins parser would have read the normal answer."""
+    out = envelope(provider, '{"verdict":"pass"}')
+    first = next(iter(out))
+    stub = answering(200, ("{" + json.dumps(first) + ": null, " + json.dumps(out)[1:]).encode())
+    try:
+        for truncated_ok in (False, True):
+            with pytest.raises(Refused, match="repeats a key"):
+                make(provider, stub.url, ProvenanceLog(), truncated_ok=truncated_ok)("hi")
+    finally:
+        stub.close()
+
+
+@pytest.mark.parametrize("provider", ALL_ROUTES)
+def test_an_answer_that_holds_a_lone_surrogate_is_refused_on_both_paths(provider):
+    """Hostile-input review D6 (2026-12-04), UAI-2 Annex B item 13: a lone surrogate is not text, so an answer that
+    holds one is refused whether the caller wants a decision or text."""
+    body = json.dumps(envelope(provider, '{"verdict":"pass"}')).replace("verdict", "verd\\ud800ict", 1)
+    assert "\\ud800" in body
+    stub = answering(200, body.encode())
+    try:
+        for truncated_ok in (False, True):
+            with pytest.raises(Refused, match="lone surrogate"):
+                make(provider, stub.url, ProvenanceLog(), truncated_ok=truncated_ok)("hi")
+    finally:
+        stub.close()
+
+
+@pytest.mark.parametrize("provider", REPORTS_FINISH)
+def test_an_error_field_beside_an_answer_is_refused_on_both_paths_and_a_null_one_is_not(provider):
+    """Hostile-input review D7 (2026-12-04), UAI-2 Annex B item 14: a provider that says something went wrong has not
+    given one answer that ended acceptably, even with a whole answer beside the error. A null `error` is no error."""
+    for error, refused in (({"type": "server_error", "message": "internal"}, True), (None, False)):
+        stub = answering(200, json.dumps({**envelope(provider, '{"verdict":"pass"}'), "error": error}).encode())
+        try:
+            for truncated_ok in (False, True):
+                call = make(provider, stub.url, ProvenanceLog(), truncated_ok=truncated_ok)
+                if refused:
+                    with pytest.raises(Refused, match="error field"):
+                        call("hi")
+                else:
+                    assert call("hi") == '{"verdict":"pass"}'
+        finally:
+            stub.close()
+
+
 @pytest.mark.parametrize("provider", REPORTS_FINISH)
 def test_a_cut_off_answer_is_refused_unless_the_caller_asked_for_text_and_then_the_record_says_it_was_cut_off(provider):
     stub = answering(200, cut_off(provider))

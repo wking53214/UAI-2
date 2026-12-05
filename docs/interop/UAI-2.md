@@ -2,7 +2,7 @@
 
 > **Status.** Revision 1, written 2026-12-02 from the code at commit `42ca34f`. It describes the interface as it is
 > implemented, so that someone else can implement it without reading the source. One implementation exists (Python,
-> `uai/` and `cns_interop/providers.py`). A conformance suite of 78 cases checks an implementation against this text
+> `uai/` and `cns_interop/providers.py`). A conformance suite of 99 cases checks an implementation against this text
 > ([contracts/uai2/](../../contracts/uai2/README.md)); the reference passes it. A second implementation (Node,
 > `interop/node/uai2.mjs`) was written on 2026-12-03 from this text and the suite, in an AI session run by the author,
 > without consulting the reference's source; it passes the suite too. It is separately written, by the same project,
@@ -140,6 +140,12 @@ is exactly one text answer:
 - that ended normally, or was cut off at the output limit. Any other ending the provider reports (a content filter,
   a refusal, an error) MUST fail.
 
+The answer body MUST be valid UTF-8 with no byte order mark. A body that is not MUST fail with
+`invalid_response`; an implementation MUST NOT replace the bytes it cannot decode and return the rest. A body in
+which one JSON object names the same key twice MUST also fail with `invalid_response`, whichever value a parser
+would keep, and so MUST a body in which any key or string holds a lone surrogate escape (for example `\ud800` without
+the escape that completes it), which is not Unicode text.
+
 A cut-off answer is returned with status `max_tokens`, not refused, because the profile delivers text, not a
 decision. A caller that must not act on part of an answer MUST check `completion_status`.
 
@@ -151,8 +157,10 @@ decision. A caller that must not act on part of an answer MUST check `completion
 | `max_tokens` (Anthropic), `MAX_TOKENS` (Gemini), `length` (Chat Completions format) | `max_tokens` |
 | absent or empty | `unknown` |
 
-A route added later MUST say which of its finish values map to `complete` and `max_tokens`; every other value maps
-to `unknown` if the answer is accepted at all.
+Finish values are compared exactly: case, spaces and every other character count, so `End_Turn`, `end_turn` with a
+space before it, and `Stop` are not in the table. On the routes of this revision, a reported value that is not in the table is an ending
+section 3.3 does not accept, and the call fails with `invalid_response`; only a value that is absent or empty gives
+`unknown`. A route added later MUST say which of its finish values map to `complete` and `max_tokens`.
 
 ### 3.5 Routes that do not report an ending
 
@@ -196,8 +204,10 @@ library or the HTTP stack raised (whose fields can hold headers, addresses or ke
 | `provider_error` | the provider reported an unsuccessful run in a field its answer format defines for that (Cloudflare Workers AI's `success: false`), or the implementation failed in a way it cannot place |
 | `identity_mismatch` | the response's labels differ from the configured ones (section 5) |
 
-A status between 200 and 299 whose body carries an error object instead of an answer, on a format with no field for
-an unsuccessful run, is `invalid_response`: it is not exactly one text answer.
+A status between 200 and 299 whose body carries an `error` field that is present and not null, instead of an answer
+or beside one, on a format with no field for an unsuccessful run, is `invalid_response`: the provider has said
+something went wrong, so it is not exactly one text answer that ended acceptably. An `error` field that is null is
+no error.
 
 An implementation MUST NOT invent a new category for a failure that fits one above. A new category is a change to
 this specification. A caller that meets a category it does not know MUST treat it as a failure, not a success.
@@ -373,6 +383,30 @@ implementation's own tests cover it. Item 5, a path only the Python reference ha
    contains whitespace is refused before any request is built, and whitespace around a key is in it. The reference no
    longer trims. Suite cases `a-key-with-a-leading-space-is-refused-before-sending` and
    `a-key-with-a-trailing-newline-is-refused-before-sending`.
+11. **Settled 2026-12-04, in Node.** Found by a probe written in a Claude Code session to extend an outside AI
+   hostile-input review (Grok). A body holding bytes that are not UTF-8 was refused by the reference and returned by Node as
+   `complete`, with each bad byte replaced by U+FFFD, so the text the caller got was not the text the provider sent.
+   Section 3.3 now says the body MUST be valid UTF-8 with no byte order mark. Node decodes strictly, as the
+   reference did. Suite cases `<route>-answer-that-is-not-utf-8-is-invalid_response` and
+   `gemini-answer-with-a-byte-order-mark-is-invalid_response`.
+12. **Settled 2026-12-04, in the text and both implementations.** Found by the same hostile-input review. A body
+   whose object named a key twice was read by both implementations, each keeping the last value, so two `stop_reason`
+   or two `content` fields gave an answer chosen by the parser; a parser that keeps the first value or refuses would
+   have returned something else. Section 3.3 now refuses such a body with `invalid_response`, and both
+   implementations do, on the decision path as well. Suite cases `<route>-answer-that-repeats-a-key-is-invalid_response`.
+13. **Settled 2026-12-04, in the text and both implementations.** Found by the same hostile-input review. A lone
+   surrogate escape in an answer's text was returned by both implementations, so the caller received a string that
+   cannot be written as UTF-8 and that some runtimes refuse to parse at all. Section 3.3 now refuses such a body with
+   `invalid_response`, wherever in it the escape is, and both implementations do, on the decision path as well. Suite
+   cases `<route>-lone-surrogate-in-the-text-is-invalid_response` and
+   `groq-lone-surrogate-in-a-field-other-than-the-text-is-invalid_response`.
+14. **Settled 2026-12-04, in the text and both implementations.** Found by the same hostile-input review. A 200
+   whose body held a whole answer and an `error` object beside it was returned by both implementations as `complete`.
+   Section 4.2 spoke only of an error object instead of an answer. It now covers an `error` field that is present and
+   not null, beside an answer or instead of one, on the formats with no field of their own for a failed run
+   (Cloudflare Workers AI has `success`); both implementations refuse it. Suite cases
+   `<route>-error-field-beside-an-answer-is-invalid_response` and
+   `copilot-azure-null-error-field-beside-an-answer-is-returned`.
 
 ### Open items for later revisions
 

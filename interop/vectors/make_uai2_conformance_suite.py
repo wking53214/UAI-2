@@ -173,6 +173,59 @@ def build() -> Dict[str, Any]:
     for route, body in errors_in_200.items():
         add(_case(f"{route}-error-object-in-a-200-is-invalid_response", "answer-refused", "3.3, 4.2", route,
                   _fail("invalid_response"), serve={"status": 200, "body": body}))
+    # Grok hostile-input review 2026-12-04, decided the same day (D4): the body is read as strict UTF-8 (section 3.3). A
+    # byte that is not UTF-8 is refused, never replaced, and a byte order mark is not accepted. One case per answer format.
+    def _bad_utf8(body: Dict[str, Any]) -> str:
+        return json.dumps(body).replace("hello", "he\u00fflo").encode("latin-1").hex()
+    for route, body in {"anthropic": _anthropic(), "gemini": _gemini(), "openai": _chat(), "cloudflare": _cf_chat()}.items():
+        add(_case(f"{route}-answer-that-is-not-utf-8-is-invalid_response", "answer-refused", "3.3, 4.2", route,
+                  _fail("invalid_response"), serve={"status": 200, "bytes_hex": _bad_utf8(body)}))
+    add(_case("gemini-answer-with-a-byte-order-mark-is-invalid_response", "answer-refused", "3.3, 4.2", "gemini",
+              _fail("invalid_response"),
+              serve={"status": 200, "bytes_hex": "efbbbf" + json.dumps(_gemini()).encode("utf-8").hex()}))
+    # Same review (D5): an object that names a key twice is refused (section 3.3), so the answer never depends on whether a
+    # parser keeps the first value, keeps the last or refuses. Each case would otherwise read as a plain answer.
+    twice = {"anthropic": json.dumps(_anthropic()).replace('"stop_reason": "end_turn"',
+                                                           '"stop_reason": "max_tokens", "stop_reason": "end_turn"'),
+             "gemini": json.dumps(_gemini()).replace('"text": "hello"', '"text": "goodbye", "text": "hello"'),
+             "openai": json.dumps(_chat()).replace('"content": "hello"', '"content": "goodbye", "content": "hello"'),
+             "cloudflare": '{"result": {"response": "goodbye"}, ' + json.dumps(_cf_chat())[1:]}
+    for route, text in twice.items():
+        add(_case(f"{route}-answer-that-repeats-a-key-is-invalid_response", "answer-refused", "3.3, 4.2", route,
+                  _fail("invalid_response"), serve={"status": 200, "text": text}))
+    # Same review (D6): a lone surrogate escape (\\ud800 without its pair) is not Unicode text, so an answer that holds
+    # one, in the text or in any other string, is refused (section 3.3), never returned for the caller to trip over.
+    lone = {"anthropic": json.dumps(_anthropic()).replace('"text": "hello"', '"text": "hel\\udc00lo"'),
+            "gemini": json.dumps(_gemini()).replace('"text": "hello"', '"text": "hel\\ud800lo"'),
+            "openai": json.dumps(_chat()).replace('"content": "hello"', '"content": "\\udc00hello"'),
+            "cloudflare": json.dumps(_cf_chat()).replace('"content": "hello"', '"content": "hello\\ud800"'),
+            "groq": json.dumps(_chat()).replace('"model": "stand-in-model"', '"model": "stand-in-\\ud800model"')}
+    for route, text in lone.items():
+        where = "a-field-other-than-the-text" if route == "groq" else "the-text"
+        add(_case(f"{route}-lone-surrogate-in-{where}-is-invalid_response", "answer-refused", "3.3, 4.2", route,
+                  _fail("invalid_response"), serve={"status": 200, "text": text}))
+    # A surrogate pair written as two escapes is ordinary text (here U+1F600) and is returned, not refused.
+    add(_case("openai-surrogate-pair-escape-is-returned-as-text", "answer", "2.3, 3.3", "openai",
+              _ok("openai", content="\U0001F600"),
+              serve={"status": 200, "text": json.dumps(_chat()).replace('"content": "hello"',
+                                                                        '"content": "\\ud83d\\ude00"')}))
+    # Same review (D7): an `error` field that is present and not null fails the answer even when a whole answer is beside
+    # it, on a format with no field of its own for a failed run (section 4.2). A null `error`, which some services that
+    # copy the Chat Completions format send, is no error.
+    beside = {"anthropic": {**_anthropic(), "error": {"type": "overloaded_error", "message": "busy"}},
+              "gemini": {**_gemini(), "error": {"code": 500, "message": "internal", "status": "INTERNAL"}},
+              "openai": {**_chat(), "error": {"type": "server_error", "message": "internal"}}}
+    for route, body in beside.items():
+        add(_case(f"{route}-error-field-beside-an-answer-is-invalid_response", "answer-refused", "3.3, 4.2", route,
+                  _fail("invalid_response"), serve={"status": 200, "body": body}))
+    add(_case("copilot-azure-null-error-field-beside-an-answer-is-returned", "answer", "3.3, 4.2", "copilot-azure",
+              _ok("copilot-azure"), serve={"status": 200, "body": {**_chat(), "error": None}}))
+    # Same review (D8, wording): finish values are compared exactly (section 3.4), so one that differs from the table only
+    # in case or by spaces is an ending section 3.3 does not accept, not `unknown`.
+    add(_case("anthropic-finish-value-in-another-case-is-invalid_response", "answer-refused", "3.3, 3.4", "anthropic",
+              _fail("invalid_response"), serve={"status": 200, "body": _anthropic(stop="End_Turn")}))
+    add(_case("gemini-finish-value-with-spaces-is-invalid_response", "answer-refused", "3.3, 3.4", "gemini",
+              _fail("invalid_response"), serve={"status": 200, "body": _gemini(finish=" STOP ")}))
     add(_case("anthropic-thinking-blocks-are-skipped", "answer", "3.3", "anthropic",
               _ok("anthropic", content="the answer"),
               serve={"status": 200, "body": _anthropic([{"type": "thinking", "thinking": "reasoning", "signature": "s"},

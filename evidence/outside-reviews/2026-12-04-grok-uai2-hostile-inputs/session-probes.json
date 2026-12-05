@@ -1,0 +1,112 @@
+[
+ {
+  "id": "real-whitespace-only-body",
+  "format": "cloudflare",
+  "status": 200,
+  "headers": {},
+  "body": "   \n\t  ",
+  "body_is_hex_escaped": false,
+  "expected": "mine",
+  "section": "",
+  "why": "supplementary probe written in the Claude Code session"
+ },
+ {
+  "id": "valid-json-then-real-newline",
+  "format": "anthropic",
+  "status": 200,
+  "headers": {},
+  "body": "{\"content\": [{\"text\": \"hello\", \"type\": \"text\"}], \"id\": \"msg_stand_in_1\", \"model\": \"stand-in-model\", \"role\": \"assistant\", \"stop_reason\": \"end_turn\", \"type\": \"message\", \"usage\": {\"input_tokens\": 7, \"output_tokens\": 2}}\n",
+  "body_is_hex_escaped": false,
+  "expected": "mine",
+  "section": "",
+  "why": "supplementary probe written in the Claude Code session"
+ },
+ {
+  "id": "valid-json-then-newline-garbage",
+  "format": "anthropic",
+  "status": 200,
+  "headers": {},
+  "body": "{\"content\": [{\"text\": \"hello\", \"type\": \"text\"}], \"id\": \"msg_stand_in_1\", \"model\": \"stand-in-model\", \"role\": \"assistant\", \"stop_reason\": \"end_turn\", \"type\": \"message\", \"usage\": {\"input_tokens\": 7, \"output_tokens\": 2}}\nextra",
+  "body_is_hex_escaped": false,
+  "expected": "mine",
+  "section": "",
+  "why": "supplementary probe written in the Claude Code session"
+ },
+ {
+  "id": "valid-json-then-second-object",
+  "format": "openai",
+  "status": 200,
+  "headers": {},
+  "body": "{\"choices\": [{\"finish_reason\": \"stop\", \"index\": 0, \"message\": {\"content\": \"hello\", \"role\": \"assistant\"}}], \"id\": \"chatcmpl-stand-in-1\", \"model\": \"stand-in-model\", \"object\": \"chat.completion\", \"usage\": {\"completion_tokens\": 2, \"prompt_tokens\": 7}}{\"choices\": [{\"finish_reason\": \"stop\", \"index\": 0, \"message\": {\"content\": \"hello\", \"role\": \"assistant\"}}], \"id\": \"chatcmpl-stand-in-1\", \"model\": \"stand-in-model\", \"object\": \"chat.completion\", \"usage\": {\"completion_tokens\": 2, \"prompt_tokens\": 7}}",
+  "body_is_hex_escaped": false,
+  "expected": "mine",
+  "section": "",
+  "why": "supplementary probe written in the Claude Code session"
+ },
+ {
+  "id": "anthropic-error-plus-answer",
+  "format": "anthropic",
+  "status": 200,
+  "headers": {},
+  "body": "{\"content\": [{\"text\": \"hello\", \"type\": \"text\"}], \"id\": \"msg_stand_in_1\", \"model\": \"stand-in-model\", \"role\": \"assistant\", \"stop_reason\": \"end_turn\", \"type\": \"message\", \"usage\": {\"input_tokens\": 7, \"output_tokens\": 2},\"error\":{\"type\":\"overloaded_error\",\"message\":\"x\"}}",
+  "body_is_hex_escaped": false,
+  "expected": "mine",
+  "section": "",
+  "why": "supplementary probe written in the Claude Code session"
+ },
+ {
+  "id": "gemini-error-plus-answer",
+  "format": "gemini",
+  "status": 200,
+  "headers": {},
+  "body": "{\"candidates\": [{\"content\": {\"parts\": [{\"text\": \"hello\"}], \"role\": \"model\"}, \"finishReason\": \"STOP\"}], \"modelVersion\": \"stand-in-model\", \"responseId\": \"gemini-stand-in-1\", \"usageMetadata\": {\"candidatesTokenCount\": 2, \"promptTokenCount\": 7},\"error\":{\"code\":500,\"message\":\"x\"}}",
+  "body_is_hex_escaped": false,
+  "expected": "mine",
+  "section": "",
+  "why": "supplementary probe written in the Claude Code session"
+ },
+ {
+  "id": "openai-duplicate-finish",
+  "format": "openai",
+  "status": 200,
+  "headers": {},
+  "body": "{\"choices\": [{\"finish_reason\": \"length\", \"finish_reason\": \"stop\", \"index\": 0, \"message\": {\"content\": \"hello\", \"role\": \"assistant\"}}], \"id\": \"chatcmpl-stand-in-1\", \"model\": \"stand-in-model\", \"object\": \"chat.completion\", \"usage\": {\"completion_tokens\": 2, \"prompt_tokens\": 7}}",
+  "body_is_hex_escaped": false,
+  "expected": "mine",
+  "section": "",
+  "why": "supplementary probe written in the Claude Code session"
+ },
+ {
+  "id": "openai-duplicate-content",
+  "format": "openai",
+  "status": 200,
+  "headers": {},
+  "body": "{\"choices\": [{\"finish_reason\": \"stop\", \"index\": 0, \"message\": {\"content\": \"hello\", \"content\": \"goodbye\", \"role\": \"assistant\"}}], \"id\": \"chatcmpl-stand-in-1\", \"model\": \"stand-in-model\", \"object\": \"chat.completion\", \"usage\": {\"completion_tokens\": 2, \"prompt_tokens\": 7}}",
+  "body_is_hex_escaped": false,
+  "expected": "mine",
+  "section": "",
+  "why": "supplementary probe written in the Claude Code session"
+ },
+ {
+  "id": "openai-lone-surrogate-content",
+  "format": "openai",
+  "status": 200,
+  "headers": {},
+  "body": "{\"choices\": [{\"finish_reason\": \"stop\", \"index\": 0, \"message\": {\"content\": \"\\udc00hi\", \"role\": \"assistant\"}}], \"id\": \"chatcmpl-stand-in-1\", \"model\": \"stand-in-model\", \"object\": \"chat.completion\", \"usage\": {\"completion_tokens\": 2, \"prompt_tokens\": 7}}",
+  "body_is_hex_escaped": false,
+  "expected": "mine",
+  "section": "",
+  "why": "supplementary probe written in the Claude Code session"
+ },
+ {
+  "id": "openai-invalid-utf8-raw",
+  "format": "openai",
+  "status": 200,
+  "headers": {},
+  "body": "{\"choices\": [{\"finish_reason\": \"stop\", \"index\": 0, \"message\": {\"content\": \"he\\xfflo\", \"role\": \"assistant\"}}], \"id\": \"chatcmpl-stand-in-1\", \"model\": \"stand-in-model\", \"object\": \"chat.completion\", \"usage\": {\"completion_tokens\": 2, \"prompt_tokens\": 7}}",
+  "body_is_hex_escaped": true,
+  "expected": "mine",
+  "section": "",
+  "why": "supplementary probe written in the Claude Code session"
+ }
+]

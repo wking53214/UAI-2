@@ -35,6 +35,15 @@ two real differences between the Python and Node implementations, confirmed here
 10); four (4, 6, 8, 14) led to wording changes or new entries in `docs/interop/implementers/KNOWN_AMBIGUITIES.md`; and
 eight were already decided by the text. The review, its hash and the triage are in `evidence/outside-reviews/2026-12-04-grok-uai2-ambiguities/`.
 
+Outside AI hostile-input review, 2026-12-04 (CLAIMED as to the review, not independent review): the same assistant
+wrote 40 provider responses meant to split two implementations of UAI-2. At `3de81a9` both implementations agreed on
+all 60 runs of them; 29 matched its expectations, 5 it rightly called undecided, and 6 it got wrong. Ten further
+probes written in the Claude Code session found the one disagreement (Node returned an answer with bytes that are
+not UTF-8 as `complete`) and three behaviours both implementations shared that the text did not decide. All four
+were decided by the owner and fixed (UAI-2 Annex B items 11 to 14), with section 3.4 reworded; the suite grew from 78
+to 99 cases. The responses, the probe script and the results before and after, with hashes, are in
+`evidence/outside-reviews/2026-12-04-grok-uai2-hostile-inputs/`.
+
 ## 1. The signed format (UAI-1)
 
 | Claim | Evidence | Status |

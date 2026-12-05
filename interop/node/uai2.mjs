@@ -32,6 +32,7 @@ const CATEGORIES = new Set(["timeout", "connection_error", "rate_limit", "authen
   "response_too_large", "invalid_response", "provider_error", "identity_mismatch"]);
 
 const fail = (category, reason) => { throw new ExecutionFailure(category, reason); };
+const UTF8_STRICT = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 // ---------------------------------------------------------------- the request (section 2.1)
 
@@ -138,6 +139,35 @@ const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const text = (v) => (typeof v === "string" ? v : "");
 const nonNegInt = (n) => isInt(n) && n >= 0;
 
+/** 3.3: what is wrong with this JSON text, already parsed by JSON.parse, or null. Annex B item 12: an object names a key
+ * twice (JSON.parse keeps the last one; another parser keeps the first or refuses, so the answer would depend on the
+ * parser). Annex B item 13: a key or string holds a lone surrogate, which is not Unicode text. */
+function textProblem(text) {
+  const stack = []; // a Set of keys for each open object, null for each open array
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === "{") stack.push(new Set());
+    else if (c === "[") stack.push(null);
+    else if (c === "}" || c === "]") stack.pop();
+    else if (c === "\"") {
+      let j = i + 1;
+      while (text[j] !== "\"") j += text[j] === "\\" ? 2 : 1;
+      const literal = text.slice(i, j + 1);
+      const decoded = JSON.parse(literal);
+      if (!decoded.isWellFormed()) return "the answer holds a lone surrogate, which is not text";
+      i = j;
+      let k = j + 1;
+      while (k < text.length && " \t\n\r".includes(text[k])) k++;
+      const keys = stack[stack.length - 1];
+      if (keys && text[k] === ":") {
+        if (keys.has(decoded)) return "the answer repeats a key in one object";
+        keys.add(decoded);
+      }
+    }
+  }
+  return null;
+}
+
 function usage(input, output) { // 2.2: both counts, as reported, or none
   return nonNegInt(input) && nonNegInt(output) ? { input_tokens: input, output_tokens: output } : null;
 }
@@ -158,6 +188,7 @@ function finished(content, finishValue, statusValue, modelReported, requestId, u
 }
 
 function readAnthropic(body) {
+  if (body.error !== undefined && body.error !== null) fail("invalid_response", "the answer carries an error field"); // 4.2
   if (body.type === "error" || !Array.isArray(body.content)) fail("invalid_response", "the answer has no content list");
   const blocks = body.content.filter((b) => !(isObj(b) && (b.type === "thinking" || b.type === "redacted_thinking")));
   if (blocks.length !== 1) fail("invalid_response", `the answer has ${blocks.length} parts, not one text part`);
@@ -171,6 +202,7 @@ const GEMINI_NON_TEXT = ["functionCall", "functionResponse", "inlineData", "file
   "codeExecutionResult"];
 
 function readGemini(body) {
+  if (body.error !== undefined && body.error !== null) fail("invalid_response", "the answer carries an error field"); // 4.2
   if (!Array.isArray(body.candidates) || body.candidates.length !== 1) {
     fail("invalid_response", "the answer does not hold exactly one candidate");
   }
@@ -206,7 +238,10 @@ function readChoices(body) {
   return finished(msg.content, c.finish_reason, status(c.finish_reason, "stop", "length"), body.model, body.id, u);
 }
 
-function readChat(body) { return readChoices(body); }
+function readChat(body) {
+  if (body.error !== undefined && body.error !== null) fail("invalid_response", "the answer carries an error field"); // 4.2
+  return readChoices(body);
+}
 
 function readCloudflare(body, headers) {
   if (body.success !== true) fail("provider_error", "the provider reported an unsuccessful run");
@@ -371,7 +406,13 @@ export function portableText(route, { model, key, baseUrl = null, timeoutS = nul
         trace.response_bytes = got.bytes;
         record.response_sha256 = sha256(got.bytes);
         let body;
-        try { body = JSON.parse(got.bytes.toString("utf8")); } catch { fail("invalid_response", "the answer is not JSON"); }
+        // 3.3: the body is read as strict UTF-8. Bytes that are not UTF-8 are refused, never replaced with U+FFFD, and a
+        // byte order mark is kept, so JSON.parse refuses it (Annex B item 11).
+        let textBody;
+        try { textBody = UTF8_STRICT.decode(got.bytes); } catch { fail("invalid_response", "the answer is not UTF-8"); }
+        try { body = JSON.parse(textBody); } catch { fail("invalid_response", "the answer is not JSON"); }
+        const problem = textProblem(textBody);
+        if (problem) fail("invalid_response", problem);
         if (!isObj(body)) fail("invalid_response", "the answer is not a JSON object");
         read = r.read(body, got.headers);
       } catch (e) {

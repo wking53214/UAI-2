@@ -15,6 +15,27 @@ Removed
   Breaking for any outside code that relied on the old path; nothing in this repository did.
 
 Fixed
+- UAI-2 section 3.4 (same review), wording only: finish values are compared exactly, and on this revision's
+  routes a reported value not in the table fails with `invalid_response`; only an absent or empty one is `unknown`.
+  The old sentence ("every other value maps to `unknown` if the answer is accepted at all") misled two outside reviews.
+  Both implementations already behaved this way; two new suite cases hold it.
+- UAI-2 Annex B item 14 (same review): on the Anthropic, Gemini and Chat Completions formats, a 200 whose body
+  carries an `error` field that is present and not null fails with `invalid_response` in both implementations, on the
+  decision path as well, even when a whole answer is beside it. Both returned such an answer as `complete`. Section
+  4.2 now says so; a null `error` is no error. Three new suite cases, which both implementations failed, and one for
+  the null field.
+- UAI-2 Annex B item 13 (same review): a provider's answer in which any key or string holds a lone surrogate
+  escape fails with `invalid_response` in both implementations, on the decision path as well, instead of being
+  returned as text that cannot be written as UTF-8. Section 3.3 now says so. Five new suite cases, which both
+  implementations failed, and one that a surrogate pair (an emoji) is still returned.
+- UAI-2 Annex B item 12 (same review): a provider's answer in which one JSON object names a key twice fails
+  with `invalid_response` in both implementations, on the decision path as well, instead of being read with the
+  last value kept. Section 3.3 now says so. Four new suite cases; both implementations failed all four.
+- UAI-2 Annex B item 11 (a probe extending an outside AI hostile-input review, Grok, 2026-12-04): the Node
+  implementation decodes a provider's answer as strict UTF-8. A body with bytes that are not UTF-8 fails with
+  `invalid_response` instead of being returned as `complete` with U+FFFD in place of each bad byte. Section 3.3 now
+  requires valid UTF-8 with no byte order mark. Five new suite cases; Node failed the four UTF-8 cases, the Python
+  reference passed all five. The runner can now serve raw bytes (`bytes_hex`).
 - UAI-2 Annex B item 10 (same review): `uai.connect` no longer trims whitespace from around a key read from the
   environment. Such a key is refused before any request is built, as section 8.5 says and as Node did; the error never
   shows the key. Breaking for a deployment whose key variable ends in a newline: remove the newline. Two new suite

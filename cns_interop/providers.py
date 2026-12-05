@@ -251,6 +251,46 @@ def _secrets_in(headers: Dict[str, str]) -> Tuple[str, ...]:
     return tuple(out)
 
 
+class _DuplicateKey(ValueError):
+    """A JSON object in a provider's answer names one key twice (UAI-2 section 3.3, Annex B item 12)."""
+
+
+def _no_duplicate_keys(pairs: List[Tuple[str, Any]]) -> Dict[str, Any]:
+    """An object hook that refuses a repeated key, so no parser's first-wins or last-wins choice picks the answer."""
+    out: Dict[str, Any] = {}
+    for key, value in pairs:
+        if key in out:
+            raise _DuplicateKey(key)
+        out[key] = value
+    return out
+
+
+def _holds_a_lone_surrogate(value: Any) -> bool:
+    """True if any key or string in a parsed answer holds an unpaired surrogate (an escape like \\ud800 alone), which is
+    not Unicode text (UAI-2 section 3.3, Annex B item 13). Walked without recursion, so depth costs no stack."""
+    todo = [value]
+    while todo:
+        item = todo.pop()
+        if isinstance(item, dict):
+            todo.extend(item.keys())
+            todo.extend(item.values())
+        elif isinstance(item, list):
+            todo.extend(item)
+        elif isinstance(item, str):
+            try:
+                item.encode("utf-8")
+            except UnicodeEncodeError:
+                return True
+    return False
+
+
+def _no_error_field(out: Dict[str, Any]) -> None:
+    """A 200 that carries an `error` field (present, not null), with an answer or without one, is not one text answer that
+    ended acceptably (UAI-2 section 4.2, Annex B item 14). For the formats with no field of their own for a failed run."""
+    if out.get("error") is not None:
+        raise _refused("the provider's answer carries an error field", "invalid_response")
+
+
 def _read_json(status: int, raw: bytes, max_bytes: int, *, detail_secrets: Optional[Tuple[str, ...]] = None) -> Dict[str, Any]:
     if len(raw) > max_bytes:
         raise _refused(f"the provider's answer is larger than {max_bytes} bytes", "response_too_large")
@@ -262,11 +302,15 @@ def _read_json(status: int, raw: bytes, max_bytes: int, *, detail_secrets: Optio
         raise _refused(f"the provider answered HTTP {status}" + suffix,
                        {401: "authentication", 403: "permission"}.get(status, "http_error"))
     try:
-        value = json.loads(raw.decode("utf-8"))
+        value = json.loads(raw.decode("utf-8"), object_pairs_hook=_no_duplicate_keys)
+    except _DuplicateKey:
+        raise _refused("the provider's answer repeats a key in one object", "invalid_response") from None
     except (ValueError, UnicodeDecodeError):
         raise _refused("the provider's answer is not JSON", "invalid_response") from None
     if not isinstance(value, dict):
         raise _refused("the provider's answer is not a JSON object", "invalid_response")
+    if _holds_a_lone_surrogate(value):
+        raise _refused("the provider's answer holds a lone surrogate, which is not text", "invalid_response")
     return value
 
 
@@ -339,6 +383,7 @@ def anthropic_complete(api_key: str, model: str, log: ProvenanceLog, *, base_url
                             {"x-api-key": api_key, "anthropic-version": "2023-06-01"}, body, timeout_s, max_response_bytes, rec)
         rec.response_sha256 = _digest(raw[:max_response_bytes])
         out = _read_json(status, raw, max_response_bytes, detail_secrets=(api_key,))
+        _no_error_field(out)
         rec.model_reported, rec.finish_reason = str(out.get("model", "")), _finish(out.get("stop_reason"))
         _usage(rec, out.get("usage"), "input_tokens", "output_tokens")
         _request_id(rec, out.get("id"))
@@ -381,6 +426,7 @@ def gemini_complete(api_key: str, model: str, log: ProvenanceLog, *, base_url: s
         status, raw = _post(url, {"x-goog-api-key": api_key}, body, timeout_s, max_response_bytes, rec)
         rec.response_sha256 = _digest(raw[:max_response_bytes])
         out = _read_json(status, raw, max_response_bytes, detail_secrets=(api_key,))
+        _no_error_field(out)
         rec.model_reported = str(out.get("modelVersion", ""))
         _usage(rec, out.get("usageMetadata"), "promptTokenCount", "candidatesTokenCount")
         _request_id(rec, out.get("responseId"))
@@ -407,6 +453,7 @@ def _chat_call(model: str, prompt: str, rec: Provenance, url: str, headers: Dict
     status, raw = _post(url, headers, body, timeout_s, max_bytes, rec)
     rec.response_sha256 = _digest(raw[:max_bytes])
     out = _read_json(status, raw, max_bytes, detail_secrets=_secrets_in(headers))
+    _no_error_field(out)
     rec.model_reported = str(out.get("model", ""))
     _usage(rec, out.get("usage"), "prompt_tokens", "completion_tokens")
     _request_id(rec, out.get("id"))
