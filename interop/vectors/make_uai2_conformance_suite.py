@@ -226,6 +226,19 @@ def build() -> Dict[str, Any]:
               _fail("invalid_response"), serve={"status": 200, "body": _anthropic(stop="End_Turn")}))
     add(_case("gemini-finish-value-with-spaces-is-invalid_response", "answer-refused", "3.3, 3.4", "gemini",
               _fail("invalid_response"), serve={"status": 200, "body": _gemini(finish=" STOP ")}))
+    # Go implementation by an outside AI, 2026-12-05 (D10): section 3.3 names the refusal fields, and either fails the call
+    # when present and not null, whatever its value; a null one is no refusal.
+    add(_case("openai-empty-refusal-field-is-invalid_response", "answer-refused", "3.3, 4.2", "openai",
+              _fail("invalid_response"),
+              serve={"status": 200, "body": _chat(message={"role": "assistant", "content": "hello", "refusal": ""})}))
+    add(_case("openai-null-refusal-field-is-returned", "answer", "3.3", "openai", _ok("openai"),
+              serve={"status": 200, "body": _chat(message={"role": "assistant", "content": "hello", "refusal": None})}))
+    add(_case("gemini-block-reason-beside-a-candidate-is-invalid_response", "answer-refused", "3.3, 4.2", "gemini",
+              _fail("invalid_response"),
+              serve={"status": 200, "body": {**_gemini(), "promptFeedback": {"blockReason": "SAFETY"}}}))
+    add(_case("gemini-empty-block-reason-is-invalid_response", "answer-refused", "3.3, 4.2", "gemini",
+              _fail("invalid_response"),
+              serve={"status": 200, "body": {**_gemini(), "promptFeedback": {"blockReason": ""}}}))
     add(_case("anthropic-thinking-blocks-are-skipped", "answer", "3.3", "anthropic",
               _ok("anthropic", content="the answer"),
               serve={"status": 200, "body": _anthropic([{"type": "thinking", "thinking": "reasoning", "signature": "s"},
@@ -276,6 +289,13 @@ def build() -> Dict[str, Any]:
               serve={"status": 200, "oversize": 262_145}, basis="reference"))
     add(_case("plain-http-to-another-host-is-refused-before-sending", "transport", "8.1", "openai", CALLER,
               serve={"remote_http": "http://uai-conformance.invalid"}))
+    # Go implementation by an outside AI, 2026-12-05 (D11): an address is loopback only if the host it names is; text that
+    # looks local in the path or the user name does not make it so. The stand-in listens on this machine's address outside
+    # loopback, so an implementation that sends the request is seen to have sent it, key and all, over plain http.
+    for name, template in (("whose-path-names-loopback", "http://{ip}:{port}/127.0.0.1"),
+                           ("behind-a-loopback-user-name", "http://127.0.0.1@{ip}:{port}")):
+        add(_case(f"plain-http-to-an-outside-host-{name}-is-refused-before-sending", "transport", "8.1, 4.1", "openai",
+                  CALLER, serve={"status": 200, "json": "ok", "lookalike": template}))
     add(_case("a-key-with-whitespace-inside-is-refused-before-sending", "key", "8.5", "groq", CALLER, bad_key="\t"))
     add(_case("a-key-with-a-zero-width-character-is-refused-before-sending", "key", "8.5", "gemini", CALLER,
               bad_key="​"))

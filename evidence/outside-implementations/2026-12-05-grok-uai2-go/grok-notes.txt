@@ -1,0 +1,13 @@
+## Ambiguities
+- Section 8 size cap value: left to implementation; chose the reference value 262144 because the suite has a case marked basis "reference" for it (KNOWN_AMBIGUITIES 6).
+- Section 3.3 / 4.2 presence of a null or non-null "error" field beside a valid answer: suite accepts some null-error cases and refuses others; treated any non-null error object without a valid single text answer as invalid_response, and allowed null error when the answer shape is otherwise valid.
+- Section 3.4 exact string matching for finish reasons: treated the listed strings as case-sensitive and whitespace-sensitive; any other value (including other capitalisation) that is not the normal or max_tokens form is either unknown (if empty/absent) or invalid_response (if a different non-empty string).
+- Go encoding/json replacement of lone surrogates and invalid UTF-8 by U+FFFD: the specification requires strict reading; after Unmarshal the replacement character may appear. For content text this is returned as-is (so surrogate-pair cases that decode to a real character succeed); for other fields the presence of U+FFFD was not specially rejected beyond ordinary type checks. This follows the library behaviour noted in the prompt.
+- Cloudflare request_id when only cf-ray is present: never promoted cf-ray into request_id (Annex B item 7 / suite case), leaving request_id null.
+- Section 2.2 / usage extraction: required both counts present as non-negative integers with no fractional part; otherwise usage is omitted (null in the adapter response).
+- HTTP client redirect handling and loopback http: allowed http only when the URL contains a loopback address so the suite's stand-in works; otherwise required https (8.1).
+- Order of 3.1 checks: performed in the order listed in the specification; any single failure produces a caller_error.
+- Deadline moment (KNOWN_AMBIGUITIES 9): used context.WithTimeout covering the whole Do + Read; returned timeout if the context expired.
+
+## Statement
+I read only the four files listed in the prompt (UAI-2.md, contracts/uai2/README.md, KNOWN_AMBIGUITIES.md, and conformance-suite.json).

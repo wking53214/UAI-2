@@ -35,7 +35,7 @@ class StandIn:
     """One loopback HTTP server that answers every request the same way and remembers what arrived."""
 
     def __init__(self, status: int, body: bytes, *, delay_s: float = 0.0, location: str = "",
-                 headers: Dict[str, str] | None = None) -> None:
+                 headers: Dict[str, str] | None = None, host: str = "127.0.0.1") -> None:
         self.received: List[Dict[str, Any]] = []
         outer = self
 
@@ -65,14 +65,32 @@ class StandIn:
             def log_message(self, *a: Any) -> None:
                 return None
 
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server = ThreadingHTTPServer((host, 0), Handler)
         self.server.daemon_threads = True
-        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        self.port = self.server.server_address[1]
+        self.url = f"http://{host}:{self.port}"
         threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
 
     def close(self) -> None:
         self.server.shutdown()
         self.server.server_close()
+
+
+def _outward_address() -> Optional[str]:
+    """An IPv4 address of this machine outside loopback, or None. Connecting a UDP socket sends nothing; it only asks the
+    system which local address it would use (192.0.2.1 is a documentation address, never a real host)."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("192.0.2.1", 9))
+            addr = s.getsockname()[0]
+        if not addr.startswith("127.") and addr != "0.0.0.0":
+            return addr
+    except OSError:
+        pass
+    try:
+        return next(a for a in socket.gethostbyname_ex(socket.gethostname())[2] if not a.startswith("127."))
+    except (OSError, StopIteration):
+        return None
 
 
 def _closed_port() -> str:
@@ -184,12 +202,22 @@ def run_case(case: Dict[str, Any], suite: Dict[str, Any], route_name: str,
     key = "uaick" + cores[0] + (case["bad_key"] + cores[1] if case.get("bad_key") else "")
     key = case.get("key_prefix", "") + key + case.get("key_suffix", "")  # whitespace around the key is still in it (8.5)
     served = b"" if "closed_port" in serve or "remote_http" in serve else _served_bytes(case, route)
+    if "lookalike" in serve and _outward_address() is None:
+        return ["this machine has no address outside loopback, so this case cannot run; run the suite where it has "
+                "one (8.1)"], {}
     servers: List[StandIn] = []
     second: Optional[StandIn] = None
     if "closed_port" in serve:
         base = _closed_port()
     elif "remote_http" in serve:
         base = serve["remote_http"]
+    elif "lookalike" in serve:
+        # 8.1: plain http to a host outside loopback whose address only looks local. The stand-in listens on this
+        # machine's outward address, so a request that is sent arrives, and the case shows it was sent.
+        ip = _outward_address() or ""
+        first = StandIn(int(serve["status"]), served, host=ip)
+        servers.append(first)
+        base = serve["lookalike"].format(ip=ip, port=first.port)
     else:
         location = ""
         if serve.get("redirect"):

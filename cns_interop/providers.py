@@ -427,6 +427,9 @@ def gemini_complete(api_key: str, model: str, log: ProvenanceLog, *, base_url: s
         rec.response_sha256 = _digest(raw[:max_response_bytes])
         out = _read_json(status, raw, max_response_bytes, detail_secrets=(api_key,))
         _no_error_field(out)
+        feedback = out.get("promptFeedback")
+        if isinstance(feedback, dict) and feedback.get("blockReason") is not None:   # a refusal field (3.3, Annex B item 16)
+            raise _refused("the provider blocked the prompt (promptFeedback.blockReason)", "invalid_response")
         rec.model_reported = str(out.get("modelVersion", ""))
         _usage(rec, out.get("usageMetadata"), "promptTokenCount", "candidatesTokenCount")
         _request_id(rec, out.get("responseId"))
@@ -476,7 +479,7 @@ def _read_choice(rec: Provenance, out: Dict[str, Any], truncated_ok: bool) -> st
     msg = choices[0].get("message")
     if not isinstance(msg, dict) or msg.get("role") != "assistant" or not isinstance(msg.get("content"), str):
         raise Refused("provider", "the answer is not one assistant text message")
-    if msg.get("tool_calls") or msg.get("function_call") or msg.get("refusal"):
+    if msg.get("tool_calls") or msg.get("function_call") or msg.get("refusal") is not None:  # refusal: present and not null (3.3)
         raise Refused("provider", "the answer carries a tool call or a refusal, not plain text")
     return str(msg["content"])
 

@@ -2,7 +2,7 @@
 
 > **Status.** Revision 1, written 2026-12-02 from the code at commit `42ca34f`. It describes the interface as it is
 > implemented, so that someone else can implement it without reading the source. One implementation exists (Python,
-> `uai/` and `cns_interop/providers.py`). A conformance suite of 99 cases checks an implementation against this text
+> `uai/` and `cns_interop/providers.py`). A conformance suite of 105 cases checks an implementation against this text
 > ([contracts/uai2/](../../contracts/uai2/README.md)); the reference passes it. A second implementation (Node,
 > `interop/node/uai2.mjs`) was written on 2026-12-03 from this text and the suite, in an AI session run by the author,
 > without consulting the reference's source; it passes the suite too. It is separately written, by the same project,
@@ -135,6 +135,9 @@ is exactly one text answer:
 
 - a single answer: one candidate or one choice. Zero or several MUST fail;
 - in a single text part. A non-text part, several text parts, a tool call or a provider refusal field MUST fail.
+  The refusal fields of this revision's formats are the Chat Completions message's `refusal` and Gemini's
+  `promptFeedback.blockReason`; either fails the call when it is present and not null, whatever its value and
+  whatever else the body holds. Anthropic reports a refusal as an ending (`refusal`), which the next point covers.
   Blocks the provider marks as reasoning (for example Anthropic's `thinking` and `redacted_thinking`) MUST be skipped,
   not read as the answer;
 - that ended normally, or was cut off at the output limit. Any other ending the provider reports (a content filter,
@@ -177,8 +180,9 @@ There are two kinds, and they MUST be kept apart.
 
 ### 4.1 Caller errors
 
-A request that breaks section 2.1 or 3.1 is a mistake by the caller. It MUST be refused before any exchange is made,
-and it MUST NOT be reported as a provider failure. The reference raises `ValueError` or `TypeError`.
+A request that breaks section 2.1 or 3.1, or a call configured with an address that breaks section 8 item 1 or a key
+that breaks section 8 item 5, is a mistake by the caller. It MUST be refused before any exchange is made, and it MUST
+NOT be reported as a provider failure. The reference raises `ValueError` or `TypeError`.
 
 ### 4.2 Execution failures
 
@@ -268,7 +272,10 @@ Every exchange MUST meet these rules. They exist so that an API key reaches only
 hostile server cannot hold the caller.
 
 1. **Address.** The provider address MUST use `https`. Plain `http` is allowed only to a loopback address on the
-   same machine (`127.0.0.1`, `::1`, `localhost`), for testing.
+   same machine (`127.0.0.1`, `::1`, `localhost`), for testing. Any other address is a caller error (section 4.1):
+   it MUST be refused before any request is built, never reported as `connection_error`.
+   An address is loopback only if the host it names, as a URL parser reads it, is one of these; the same text in the
+   path, the user name or anywhere else does not make it loopback.
 2. **Redirects.** A redirect MUST NOT be followed. It would carry the key to a second host.
 3. **Deadline.** One deadline MUST cover the whole exchange: connecting, sending, waiting and reading together. A
    time limit per read is not enough. Past the deadline the call fails with `timeout` and nothing read is used. The
@@ -287,7 +294,8 @@ hostile server cannot hold the caller.
 ## Conformance
 
 The suite in [contracts/uai2/](../../contracts/uai2/README.md) checks an implementation through a small adapter
-program, against a stand-in provider on a loopback address. Each case names the section of this text that decides
+program, against a stand-in provider on a loopback address (two cases use this machine's address outside loopback,
+to check section 8 item 1). Each case names the section of this text that decides
 it. Passing it is necessary for conformance, not sufficient: it covers the portable text profile on the six routes in
 Annex A, and it leaves out the places listed in Annex B.
 
@@ -407,6 +415,29 @@ implementation's own tests cover it. Item 5, a path only the Python reference ha
    (Cloudflare Workers AI has `success`); both implementations refuse it. Suite cases
    `<route>-error-field-beside-an-answer-is-invalid_response` and
    `copilot-azure-null-error-field-beside-an-answer-is-returned`.
+15. **Settled 2026-12-05, in the text.** Found by an implementation written from the documents alone by an outside AI
+   (Grok, in Go). Section 8 item 1 said an address MUST use `https` but not what kind of error breaking it is, and
+   section 4.1 named only sections 2.1 and 3.1 as caller errors, so that implementation reported a plain `http`
+   address to another host as `connection_error` while the suite expected a caller error. Both implementations by the
+   authors already refused it before sending. Sections 4.1 and 8 now say so, and section 4.1 also names the key checks
+   of section 8 item 5. Suite case `plain-http-to-another-host-is-refused-before-sending`.
+16. **Settled 2026-12-05, in the text and both implementations.** Found by the same Go implementation, which did not
+   refuse a Chat Completions `refusal` field: section 3.3 required a provider refusal field to fail but named none.
+   Probing the field then showed the two implementations by the authors differed: the reference returned an answer
+   whose `refusal` was `""`, `false` or `{}`, and one with a Gemini `promptFeedback.blockReason` beside a candidate;
+   Node refused those but returned one whose `blockReason` was `""`. Section 3.3 now names both fields and fails the
+   call when either is present and not null, the rule section 4.2 uses for `error`. Both implementations follow it.
+   Suite cases `groq-refusal-field`, `openai-empty-refusal-field-is-invalid_response`,
+   `openai-null-refusal-field-is-returned`, `gemini-block-reason-beside-a-candidate-is-invalid_response` and
+   `gemini-empty-block-reason-is-invalid_response`.
+17. **Settled 2026-12-05, in the text and the suite.** Found in the same Go implementation, which treated any
+   address containing `127.0.0.1` as loopback: given `http://<this machine's outward address>:<port>/127.0.0.1` it sent
+   the request, API key included, over plain `http` to a host outside loopback. Both implementations by the authors
+   refused it before sending, but the suite could not see the difference, because its stand-in listened only on
+   loopback. Section 8 item 1 now says the host the address names decides, and the runner can serve on this
+   machine's outward address. Suite cases `plain-http-to-an-outside-host-whose-path-names-loopback-is-refused-before-sending`
+   and `plain-http-to-an-outside-host-behind-a-loopback-user-name-is-refused-before-sending`; they need a machine with an
+   address outside loopback, and fail rather than pass where there is none.
 
 ### Open items for later revisions
 

@@ -5,6 +5,9 @@ The wire format has its own version (`uai/1`) and does not change with the packa
 ## 0.1.0 (not yet tagged)
 
 Added
+- `contracts/uai2/README.md` gains "Library defaults that break the text": how the default JSON handling of
+  Python, JavaScript and Go differs from section 3.3 (repeated keys, bytes that are not UTF-8, a byte order mark, lone
+  surrogates, truth tests on fields that fail when present), each checked on 2026-12-05.
 - A UAI-2 implementer kit (`python contracts/uai1/build_kit.py --kit uai2`), built like the UAI-1 kit: documents only,
   no implementation source, identical bytes on every build. Both kits now hold `KNOWN_AMBIGUITIES.md` and
   `reproduce.py`, which checks the kit against its manifest and runs its suite against an adapter, writing a report.
@@ -15,6 +18,18 @@ Removed
   Breaking for any outside code that relied on the old path; nothing in this repository did.
 
 Fixed
+- UAI-2 Annex B item 17 (same implementation, which sent a key over plain `http` to a host outside loopback
+  because its address contained `127.0.0.1`): section 8 item 1 says the host the address names decides, and the
+  UAI-2 runner can serve on this machine's address outside loopback (`lookalike`). Two new suite cases; both
+  implementations by the authors already passed them. They need a machine with such an address and fail without one.
+- UAI-2 Annex B item 16 (same implementation): section 3.3 names the refusal fields, the Chat Completions
+  message's `refusal` and Gemini's `promptFeedback.blockReason`, and either fails the call with `invalid_response`
+  when present and not null. The reference had tested them for truth, so it returned answers whose `refusal` was
+  `""`, `false` or `{}`, and it had no `blockReason` check at all; Node returned an empty `blockReason`. Both fixed,
+  on the decision path too. Four new suite cases.
+- UAI-2 Annex B item 15 (found by an outside AI's Go implementation written from the documents, 2026-12-05):
+  sections 4.1 and 8 now say that an address breaking section 8 item 1, like a key breaking item 5, is a caller error
+  refused before any request is built. Text only; both implementations and the suite already behaved so.
 - UAI-2 section 3.4 (same review), wording only: finish values are compared exactly, and on this revision's
   routes a reported value not in the table fails with `invalid_response`; only an absent or empty one is `unknown`.
   The old sentence ("every other value maps to `unknown` if the answer is accepted at all") misled two outside reviews.

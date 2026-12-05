@@ -1,0 +1,3 @@
+grok-go | answer: {"failure":{"category":"http_error","reason":"provider answered HTTP 500"}} | plain-http requests received: 1 [{'path': '/127.0.0.1/v1/chat/completions', 'client': '192.0.2.2', 'authorization_header_present': True}]
+python | answer: {"caller_error": "base_url must be https (plain http is accepted only for a loopback address on this | plain-http requests received: 0 []
+node | answer: {"caller_error":"the provider address must use https; plain http only to this machine (8.1)"} | plain-http requests received: 0 []

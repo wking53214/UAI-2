@@ -206,7 +206,8 @@ function readGemini(body) {
   if (!Array.isArray(body.candidates) || body.candidates.length !== 1) {
     fail("invalid_response", "the answer does not hold exactly one candidate");
   }
-  if (isObj(body.promptFeedback) && body.promptFeedback.blockReason) fail("invalid_response", "the prompt was blocked");
+  const block = isObj(body.promptFeedback) ? body.promptFeedback.blockReason : undefined;
+  if (block !== undefined && block !== null) fail("invalid_response", "the prompt was blocked"); // a refusal field (3.3)
   const [c] = body.candidates;
   const parts = isObj(c) && isObj(c.content) && Array.isArray(c.content.parts) ? c.content.parts : null;
   if (!parts) fail("invalid_response", "the candidate has no parts");

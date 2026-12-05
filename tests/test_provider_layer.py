@@ -417,6 +417,25 @@ def test_an_error_field_beside_an_answer_is_refused_on_both_paths_and_a_null_one
             stub.close()
 
 
+@pytest.mark.parametrize("value", ["", False, {}, "SAFETY"])
+@pytest.mark.parametrize("provider", ["openai", "gemini"])
+def test_a_refusal_field_that_is_present_and_not_null_is_refused_on_both_paths(provider, value):
+    """Outside Go implementation D10 (2026-12-05), UAI-2 Annex B item 16: the Chat Completions `refusal` and Gemini's
+    `promptFeedback.blockReason` fail the call when present and not null, whatever the value; the reference had used truth."""
+    out = envelope(provider, '{"verdict":"pass"}')
+    if provider == "gemini":
+        out["promptFeedback"] = {"blockReason": value}
+    else:
+        out["choices"][0]["message"]["refusal"] = value
+    stub = answering(200, json.dumps(out).encode())
+    try:
+        for truncated_ok in (False, True):
+            with pytest.raises(Refused, match="refusal|blocked"):
+                make(provider, stub.url, ProvenanceLog(), truncated_ok=truncated_ok)("hi")
+    finally:
+        stub.close()
+
+
 @pytest.mark.parametrize("provider", REPORTS_FINISH)
 def test_a_cut_off_answer_is_refused_unless_the_caller_asked_for_text_and_then_the_record_says_it_was_cut_off(provider):
     stub = answering(200, cut_off(provider))

@@ -44,6 +44,14 @@ were decided by the owner and fixed (UAI-2 Annex B items 11 to 14), with section
 to 99 cases. The responses, the probe script and the results before and after, with hashes, are in
 `evidence/outside-reviews/2026-12-04-grok-uai2-hostile-inputs/`.
 
+Outside AI implementation, 2026-12-05 (CLAIMED as to its independence): the same assistant, directed by the owner,
+wrote a UAI-2 adapter in Go from four documents only, with no implementation code. Unedited, it compiled and passed
+80 of the 98 cases the specification decides at `6a2d306`. Sixteen failures were its own (it followed its JSON
+library against the text); two were gaps in the text (Annex B items 15 and 16); and a check run here showed it sent a
+key over plain `http` to a host outside loopback, which the suite could not see (Annex B item 17, now two cases).
+Its code, notes and reports are in `evidence/outside-implementations/2026-12-05-grok-uai2-go/`. It is not an
+independent implementation: the owner directed it (section 6).
+
 ## 1. The signed format (UAI-1)
 
 | Claim | Evidence | Status |
