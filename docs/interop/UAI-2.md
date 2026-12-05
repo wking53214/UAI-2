@@ -2,7 +2,7 @@
 
 > **Status.** Revision 1, written 2026-12-02 from the code at commit `42ca34f`. It describes the interface as it is
 > implemented, so that someone else can implement it without reading the source. One implementation exists (Python,
-> `uai/` and `cns_interop/providers.py`). A conformance suite of 99 cases checks an implementation against this text
+> `uai/` and `cns_interop/providers.py`). A conformance suite of 103 cases checks an implementation against this text
 > ([contracts/uai2/](../../contracts/uai2/README.md)); the reference passes it. A second implementation (Node,
 > `interop/node/uai2.mjs`) was written on 2026-12-03 from this text and the suite, in an AI session run by the author,
 > without consulting the reference's source; it passes the suite too. It is separately written, by the same project,
@@ -135,6 +135,9 @@ is exactly one text answer:
 
 - a single answer: one candidate or one choice. Zero or several MUST fail;
 - in a single text part. A non-text part, several text parts, a tool call or a provider refusal field MUST fail.
+  The refusal fields of this revision's formats are the Chat Completions message's `refusal` and Gemini's
+  `promptFeedback.blockReason`; either fails the call when it is present and not null, whatever its value and
+  whatever else the body holds. Anthropic reports a refusal as an ending (`refusal`), which the next point covers.
   Blocks the provider marks as reasoning (for example Anthropic's `thinking` and `redacted_thinking`) MUST be skipped,
   not read as the answer;
 - that ended normally, or was cut off at the output limit. Any other ending the provider reports (a content filter,
@@ -415,6 +418,15 @@ implementation's own tests cover it. Item 5, a path only the Python reference ha
    address to another host as `connection_error` while the suite expected a caller error. Both implementations by the
    authors already refused it before sending. Sections 4.1 and 8 now say so, and section 4.1 also names the key checks
    of section 8 item 5. Suite case `plain-http-to-another-host-is-refused-before-sending`.
+16. **Settled 2026-12-05, in the text and both implementations.** Found by the same Go implementation, which did not
+   refuse a Chat Completions `refusal` field: section 3.3 required a provider refusal field to fail but named none.
+   Probing the field then showed the two implementations by the authors differed: the reference returned an answer
+   whose `refusal` was `""`, `false` or `{}`, and one with a Gemini `promptFeedback.blockReason` beside a candidate;
+   Node refused those but returned one whose `blockReason` was `""`. Section 3.3 now names both fields and fails the
+   call when either is present and not null, the rule section 4.2 uses for `error`. Both implementations follow it.
+   Suite cases `groq-refusal-field`, `openai-empty-refusal-field-is-invalid_response`,
+   `openai-null-refusal-field-is-returned`, `gemini-block-reason-beside-a-candidate-is-invalid_response` and
+   `gemini-empty-block-reason-is-invalid_response`.
 
 ### Open items for later revisions
 

@@ -226,6 +226,19 @@ def build() -> Dict[str, Any]:
               _fail("invalid_response"), serve={"status": 200, "body": _anthropic(stop="End_Turn")}))
     add(_case("gemini-finish-value-with-spaces-is-invalid_response", "answer-refused", "3.3, 3.4", "gemini",
               _fail("invalid_response"), serve={"status": 200, "body": _gemini(finish=" STOP ")}))
+    # Go implementation by an outside AI, 2026-12-05 (D10): section 3.3 names the refusal fields, and either fails the call
+    # when present and not null, whatever its value; a null one is no refusal.
+    add(_case("openai-empty-refusal-field-is-invalid_response", "answer-refused", "3.3, 4.2", "openai",
+              _fail("invalid_response"),
+              serve={"status": 200, "body": _chat(message={"role": "assistant", "content": "hello", "refusal": ""})}))
+    add(_case("openai-null-refusal-field-is-returned", "answer", "3.3", "openai", _ok("openai"),
+              serve={"status": 200, "body": _chat(message={"role": "assistant", "content": "hello", "refusal": None})}))
+    add(_case("gemini-block-reason-beside-a-candidate-is-invalid_response", "answer-refused", "3.3, 4.2", "gemini",
+              _fail("invalid_response"),
+              serve={"status": 200, "body": {**_gemini(), "promptFeedback": {"blockReason": "SAFETY"}}}))
+    add(_case("gemini-empty-block-reason-is-invalid_response", "answer-refused", "3.3, 4.2", "gemini",
+              _fail("invalid_response"),
+              serve={"status": 200, "body": {**_gemini(), "promptFeedback": {"blockReason": ""}}}))
     add(_case("anthropic-thinking-blocks-are-skipped", "answer", "3.3", "anthropic",
               _ok("anthropic", content="the answer"),
               serve={"status": 200, "body": _anthropic([{"type": "thinking", "thinking": "reasoning", "signature": "s"},

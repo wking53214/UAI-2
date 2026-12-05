@@ -15,6 +15,11 @@ Removed
   Breaking for any outside code that relied on the old path; nothing in this repository did.
 
 Fixed
+- UAI-2 Annex B item 16 (same implementation): section 3.3 names the refusal fields, the Chat Completions
+  message's `refusal` and Gemini's `promptFeedback.blockReason`, and either fails the call with `invalid_response`
+  when present and not null. The reference had tested them for truth, so it returned answers whose `refusal` was
+  `""`, `false` or `{}`, and it had no `blockReason` check at all; Node returned an empty `blockReason`. Both fixed,
+  on the decision path too. Four new suite cases.
 - UAI-2 Annex B item 15 (found by an outside AI's Go implementation written from the documents, 2026-12-05):
   sections 4.1 and 8 now say that an address breaking section 8 item 1, like a key breaking item 5, is a caller error
   refused before any request is built. Text only; both implementations and the suite already behaved so.
