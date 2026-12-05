@@ -15,6 +15,9 @@ Removed
   Breaking for any outside code that relied on the old path; nothing in this repository did.
 
 Fixed
+- UAI-2 Annex B item 15 (found by an outside AI's Go implementation written from the documents, 2026-12-05):
+  sections 4.1 and 8 now say that an address breaking section 8 item 1, like a key breaking item 5, is a caller error
+  refused before any request is built. Text only; both implementations and the suite already behaved so.
 - UAI-2 section 3.4 (same review), wording only: finish values are compared exactly, and on this revision's
   routes a reported value not in the table fails with `invalid_response`; only an absent or empty one is `unknown`.
   The old sentence ("every other value maps to `unknown` if the answer is accepted at all") misled two outside reviews.

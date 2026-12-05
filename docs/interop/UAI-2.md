@@ -177,8 +177,9 @@ There are two kinds, and they MUST be kept apart.
 
 ### 4.1 Caller errors
 
-A request that breaks section 2.1 or 3.1 is a mistake by the caller. It MUST be refused before any exchange is made,
-and it MUST NOT be reported as a provider failure. The reference raises `ValueError` or `TypeError`.
+A request that breaks section 2.1 or 3.1, or a call configured with an address that breaks section 8 item 1 or a key
+that breaks section 8 item 5, is a mistake by the caller. It MUST be refused before any exchange is made, and it MUST
+NOT be reported as a provider failure. The reference raises `ValueError` or `TypeError`.
 
 ### 4.2 Execution failures
 
@@ -268,7 +269,8 @@ Every exchange MUST meet these rules. They exist so that an API key reaches only
 hostile server cannot hold the caller.
 
 1. **Address.** The provider address MUST use `https`. Plain `http` is allowed only to a loopback address on the
-   same machine (`127.0.0.1`, `::1`, `localhost`), for testing.
+   same machine (`127.0.0.1`, `::1`, `localhost`), for testing. Any other address is a caller error (section 4.1):
+   it MUST be refused before any request is built, never reported as `connection_error`.
 2. **Redirects.** A redirect MUST NOT be followed. It would carry the key to a second host.
 3. **Deadline.** One deadline MUST cover the whole exchange: connecting, sending, waiting and reading together. A
    time limit per read is not enough. Past the deadline the call fails with `timeout` and nothing read is used. The
@@ -407,6 +409,12 @@ implementation's own tests cover it. Item 5, a path only the Python reference ha
    (Cloudflare Workers AI has `success`); both implementations refuse it. Suite cases
    `<route>-error-field-beside-an-answer-is-invalid_response` and
    `copilot-azure-null-error-field-beside-an-answer-is-returned`.
+15. **Settled 2026-12-05, in the text.** Found by an implementation written from the documents alone by an outside AI
+   (Grok, in Go). Section 8 item 1 said an address MUST use `https` but not what kind of error breaking it is, and
+   section 4.1 named only sections 2.1 and 3.1 as caller errors, so that implementation reported a plain `http`
+   address to another host as `connection_error` while the suite expected a caller error. Both implementations by the
+   authors already refused it before sending. Sections 4.1 and 8 now say so, and section 4.1 also names the key checks
+   of section 8 item 5. Suite case `plain-http-to-another-host-is-refused-before-sending`.
 
 ### Open items for later revisions
 

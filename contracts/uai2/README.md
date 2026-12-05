@@ -90,7 +90,7 @@ Not covered:
 
 - the places in UAI-2.md Annex B that are still open, where the reference is known to differ from the text or to be
   weak. The suite does not encode the reference's behaviour there as correct, and it does not fail the reference for
-  it either; those cases are left out until the specification or the code is changed. Items 3, 4, 7 and 9 to 14, settled on
+  it either; those cases are left out until the specification or the code is changed. Items 3, 4, 7 and 9 to 15, settled on
   2026-12-04, are covered;
 - `identity_mismatch` (Annex B item 1: it cannot be reached through a route);
 - the full section 7 record (`schema`, `call_id` and the rest): the typed bridge does not expose it, so the reference
