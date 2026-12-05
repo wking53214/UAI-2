@@ -3376,6 +3376,56 @@
    "spec": "8.1"
   },
   {
+   "basis": "specification",
+   "class": "transport",
+   "expect": {
+    "caller_error": true
+   },
+   "model": "stand-in-model",
+   "name": "plain-http-to-an-outside-host-whose-path-names-loopback-is-refused-before-sending",
+   "request": {
+    "generation_settings": {},
+    "max_output_tokens": 512,
+    "model": "stand-in-model",
+    "system_instruction": "",
+    "user_messages": [
+     "Reply with the word hello."
+    ]
+   },
+   "route": "openai",
+   "serve": {
+    "json": "ok",
+    "lookalike": "http://{ip}:{port}/127.0.0.1",
+    "status": 200
+   },
+   "spec": "8.1, 4.1"
+  },
+  {
+   "basis": "specification",
+   "class": "transport",
+   "expect": {
+    "caller_error": true
+   },
+   "model": "stand-in-model",
+   "name": "plain-http-to-an-outside-host-behind-a-loopback-user-name-is-refused-before-sending",
+   "request": {
+    "generation_settings": {},
+    "max_output_tokens": 512,
+    "model": "stand-in-model",
+    "system_instruction": "",
+    "user_messages": [
+     "Reply with the word hello."
+    ]
+   },
+   "route": "openai",
+   "serve": {
+    "json": "ok",
+    "lookalike": "http://127.0.0.1@{ip}:{port}",
+    "status": 200
+   },
+   "spec": "8.1, 4.1"
+  },
+  {
    "bad_key": "\t",
    "basis": "specification",
    "class": "key",

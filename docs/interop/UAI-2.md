@@ -2,7 +2,7 @@
 
 > **Status.** Revision 1, written 2026-12-02 from the code at commit `42ca34f`. It describes the interface as it is
 > implemented, so that someone else can implement it without reading the source. One implementation exists (Python,
-> `uai/` and `cns_interop/providers.py`). A conformance suite of 103 cases checks an implementation against this text
+> `uai/` and `cns_interop/providers.py`). A conformance suite of 105 cases checks an implementation against this text
 > ([contracts/uai2/](../../contracts/uai2/README.md)); the reference passes it. A second implementation (Node,
 > `interop/node/uai2.mjs`) was written on 2026-12-03 from this text and the suite, in an AI session run by the author,
 > without consulting the reference's source; it passes the suite too. It is separately written, by the same project,
@@ -274,6 +274,8 @@ hostile server cannot hold the caller.
 1. **Address.** The provider address MUST use `https`. Plain `http` is allowed only to a loopback address on the
    same machine (`127.0.0.1`, `::1`, `localhost`), for testing. Any other address is a caller error (section 4.1):
    it MUST be refused before any request is built, never reported as `connection_error`.
+   An address is loopback only if the host it names, as a URL parser reads it, is one of these; the same text in the
+   path, the user name or anywhere else does not make it loopback.
 2. **Redirects.** A redirect MUST NOT be followed. It would carry the key to a second host.
 3. **Deadline.** One deadline MUST cover the whole exchange: connecting, sending, waiting and reading together. A
    time limit per read is not enough. Past the deadline the call fails with `timeout` and nothing read is used. The
@@ -292,7 +294,8 @@ hostile server cannot hold the caller.
 ## Conformance
 
 The suite in [contracts/uai2/](../../contracts/uai2/README.md) checks an implementation through a small adapter
-program, against a stand-in provider on a loopback address. Each case names the section of this text that decides
+program, against a stand-in provider on a loopback address (two cases use this machine's address outside loopback,
+to check section 8 item 1). Each case names the section of this text that decides
 it. Passing it is necessary for conformance, not sufficient: it covers the portable text profile on the six routes in
 Annex A, and it leaves out the places listed in Annex B.
 
@@ -427,6 +430,14 @@ implementation's own tests cover it. Item 5, a path only the Python reference ha
    Suite cases `groq-refusal-field`, `openai-empty-refusal-field-is-invalid_response`,
    `openai-null-refusal-field-is-returned`, `gemini-block-reason-beside-a-candidate-is-invalid_response` and
    `gemini-empty-block-reason-is-invalid_response`.
+17. **Settled 2026-12-05, in the text and the suite.** Found in the same Go implementation, which treated any
+   address containing `127.0.0.1` as loopback: given `http://<this machine's outward address>:<port>/127.0.0.1` it sent
+   the request, API key included, over plain `http` to a host outside loopback. Both implementations by the authors
+   refused it before sending, but the suite could not see the difference, because its stand-in listened only on
+   loopback. Section 8 item 1 now says the host the address names decides, and the runner can serve on this
+   machine's outward address. Suite cases `plain-http-to-an-outside-host-whose-path-names-loopback-is-refused-before-sending`
+   and `plain-http-to-an-outside-host-behind-a-loopback-user-name-is-refused-before-sending`; they need a machine with an
+   address outside loopback, and fail rather than pass where there is none.
 
 ### Open items for later revisions
 

@@ -83,7 +83,7 @@ Both live in this one repository.
 | What it establishes | an envelope format, identity by public key, trust chosen by the receiver, a request and decision exchange with selective disclosure, replay refusal, stable refusal codes | one typed request and response for several providers; uniform failure categories; a record of each provider call; the path from a model's answer to a signed UAI-1 decision |
 | Specification | [docs/interop/UAI-1.md](docs/interop/UAI-1.md) | [docs/interop/UAI-2.md](docs/interop/UAI-2.md), revision 1, written from the code; not yet reviewed outside the project |
 | Implementations | two, Python (`cns_interop/`) and Node (`interop/node/`), separately written by the same project | two, Python (`uai/`, `cns_interop/providers.py`) and Node (`interop/node/uai2.mjs`, written from the specification), separately written by the same project |
-| Conformance suite | 72 cases, covering how a receiver reads and checks a message | 103 cases against a stand-in provider ([contracts/uai2/](contracts/uai2/README.md)) |
+| Conformance suite | 72 cases, covering how a receiver reads and checks a message | 105 cases against a stand-in provider ([contracts/uai2/](contracts/uai2/README.md)) |
 | History | developed in the CNS repository, moved here unchanged on 2026-11-11 ([IMPORTED_FROM_CNS.md](IMPORTED_FROM_CNS.md)) | begun here on 2026-11-06 |
 
 UAI-2 is not a second version of the protocol. It builds on UAI-1 and does not replace it. The two have very
@@ -186,7 +186,7 @@ open item, and an honest answer may be "a particular combination, and a rule abo
   exchange, disclosure, grants, or ledger behaviour under failure.
 - **The provider interface is narrow.** One user message, no system instruction, a fixed output limit, text only.
   No streaming, tools or conversation. Its specification ([docs/interop/UAI-2.md](docs/interop/UAI-2.md)) was
-  written from the one implementation. A 103-case conformance suite checks it against a stand-in provider. A second
+  written from the one implementation. A 105-case conformance suite checks it against a stand-in provider. A second
   implementation (Node) was written from the specification and passes it, but by the same project, not independently.
 - **Two of six routes have never been run live, and the front door never has.** `uai.connect` refuses those two
   unless the caller passes `allow_untested=True`. The live runs called the provider clients directly. The single

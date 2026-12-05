@@ -15,6 +15,10 @@ Removed
   Breaking for any outside code that relied on the old path; nothing in this repository did.
 
 Fixed
+- UAI-2 Annex B item 17 (same implementation, which sent a key over plain `http` to a host outside loopback
+  because its address contained `127.0.0.1`): section 8 item 1 says the host the address names decides, and the
+  UAI-2 runner can serve on this machine's address outside loopback (`lookalike`). Two new suite cases; both
+  implementations by the authors already passed them. They need a machine with such an address and fail without one.
 - UAI-2 Annex B item 16 (same implementation): section 3.3 names the refusal fields, the Chat Completions
   message's `refusal` and Gemini's `promptFeedback.blockReason`, and either fails the call with `invalid_response`
   when present and not null. The reference had tested them for truth, so it returned answers whose `refusal` was
