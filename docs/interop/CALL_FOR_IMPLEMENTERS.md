@@ -90,6 +90,6 @@ Nothing you send is edited. Whatever the result, `CLAIM_EVIDENCE_CROSSWALK.md` c
 
 ## What this does not ask for
 
-A security review (asked for separately), live provider calls, or UAI-1. A UAI-1 implementation is welcome too: its
+A security review (that is `SECURITY.md`), live provider calls, or UAI-1. A UAI-1 implementation is welcome too: its
 guide is `docs/interop/implementers/README.md` and its kit is built with
 `python contracts/uai1/build_kit.py --out uai1-kit.zip`.

@@ -20,6 +20,7 @@ unproven, and how to check or break it. It asks for independent evaluation, not 
 | each claim and its evidence | [CLAIM_EVIDENCE_CROSSWALK.md](CLAIM_EVIDENCE_CROSSWALK.md) |
 | to implement it yourself | [docs/interop/implementers/README.md](docs/interop/implementers/README.md) |
 | to implement UAI-2 from outside the project, and report back | [docs/interop/CALL_FOR_IMPLEMENTERS.md](docs/interop/CALL_FOR_IMPLEMENTERS.md) |
+| to report a vulnerability, or review the security of it | [SECURITY.md](SECURITY.md) |
 
 ## Role within ≡TACK
 
