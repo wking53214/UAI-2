@@ -61,6 +61,26 @@ purpose, such as a boolean output limit) and call `generate` in the portable tex
 
 `record` is optional. Put in it any fields of the section 7 record you can report; the runner checks those present.
 
+## Library defaults that break the text
+
+Section 3.3 reads a provider's answer more strictly than common JSON libraries do by default. An implementation that
+hands the body to its language's usual parser and reads fields from the result will fail cases in this suite. Checked
+on 2026-12-05 with Python 3.13, Node 22 and Go 1.24:
+
+| The text requires | Python `json` | JavaScript | Go `encoding/json` |
+|---|---|---|---|
+| a repeated key fails (3.3) | keeps the last | `JSON.parse` keeps the last | keeps the last |
+| bytes that are not UTF-8 fail, never replaced (3.3) | `bytes.decode("utf-8")` raises, as needed | `Buffer.toString` and a default `TextDecoder` put U+FFFD in their place | puts U+FFFD in their place, no error |
+| a byte order mark fails (3.3) | `json.loads` of the bytes accepts it; of a decoded `str` refuses it | a default `TextDecoder` strips it, so `JSON.parse` then accepts | refuses it |
+| a lone surrogate escape fails (3.3) | kept in the string | kept in the string (`isWellFormed()` is false) | replaced with U+FFFD, no error |
+| `error`, `refusal` and `blockReason` fail when present and not null (3.3, 4.2) | a truth test (`if x.get("refusal")`) lets `""`, `false` and `{}` through | the same for `if (x.refusal)` | the same for a check on the decoded value |
+
+What the authors' implementations do instead: decode the bytes strictly and keep a byte order mark so the parser
+refuses it; refuse a repeated key while parsing (an object hook in Python) or by scanning the parsed text (Node);
+walk every key and string for lone surrogates; and test those three fields for presence, not truth. An implementation
+written from the documents alone, in Go, followed its library on the repeated key, the bytes that are not UTF-8 and
+the lone surrogate, and did not check `error` beside an answer (UAI-2.md Annex B items 15 to 17 come from that run).
+
 ## What is checked
 
 For each case, the answer must match the case's `expect`: a response with the listed field values, a failure with the

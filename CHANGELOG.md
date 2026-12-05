@@ -5,6 +5,9 @@ The wire format has its own version (`uai/1`) and does not change with the packa
 ## 0.1.0 (not yet tagged)
 
 Added
+- `contracts/uai2/README.md` gains "Library defaults that break the text": how the default JSON handling of
+  Python, JavaScript and Go differs from section 3.3 (repeated keys, bytes that are not UTF-8, a byte order mark, lone
+  surrogates, truth tests on fields that fail when present), each checked on 2026-12-05.
 - A UAI-2 implementer kit (`python contracts/uai1/build_kit.py --kit uai2`), built like the UAI-1 kit: documents only,
   no implementation source, identical bytes on every build. Both kits now hold `KNOWN_AMBIGUITIES.md` and
   `reproduce.py`, which checks the kit against its manifest and runs its suite against an adapter, writing a report.
