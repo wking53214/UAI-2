@@ -168,6 +168,31 @@ Provider routes, by whether the client for each has been run against the real se
 | Anthropic, Google Gemini, Groq, Cloudflare Workers AI | yes |
 | OpenAI, Azure OpenAI (also reachable under the older name `copilot`) | **no**; tested against stand-ins only. `uai.connect` refuses them unless the caller passes `allow_untested=True` |
 
+## Re-check on 2026-12-06: what was run, and what could not be
+
+**Label: EXECUTED once, in a cloud workspace, on `main` @ `4cda958`, 2026-12-06. Offline only, and not independent.** The same project and the same
+AI tooling wrote the code and ran this check.
+
+What was run:
+
+- **The stored jury evidence was re-verified from the files.** The SHA-256 of `jury-5.jsonl` and of `jury-5-printout.txt` in
+  [evidence/live-runs/2026-11-17-jury-current-prompt/](evidence/live-runs/2026-11-17-jury-current-prompt/README.md) match the values that README records.
+  `tests/test_jury_regression.py` recomputes the published counts from the stored rows and passes. This shows the files were not changed since they were
+  written. It does not show the run happened as described: the rows are the project's own record.
+- **The grant withdrawal and key drill tests were run under four clock settings:** the real clock, 400 days behind, 3 days ahead and 2 years ahead
+  (`libfaketime`; the shift was confirmed by reading the year from a shifted process). `tests/test_grant_withdrawal.py` and `tests/test_key_drill.py`,
+  8 tests, all passed at every setting. This covers a withdrawn grant staying withdrawn when the verifier's clock is wrong. It does not cover a clock
+  that runs fast or slow, only a fixed offset.
+
+What could **not** be done, and so is still open:
+
+- **No live jury re-run.** The provider hosts were not reachable from the workspace and it holds no provider keys, so nothing was sent to any model.
+  The plan in [docs/JURY_RERUN_PLAN.md](docs/JURY_RERUN_PLAN.md) has not been carried out again. The second round, a Gemini credential and a Claude juror
+  remain missing from the record. Anything said about live model behaviour still rests on the 2026-11-17 and earlier runs.
+- **No second machine.** UAI-2 is a library and a signed message format, not a ledger that spans machines, so a multi-host test of it was not meaningful.
+  A related multi-host simulation of the Sentinel twin, run the same day, is described in the `sentinel_os` README and says nothing about this repository.
+- **No independent party.** This check does not change the largest gap listed under Known limitations.
+
 ## Relation to existing work
 
 The building blocks are standard: Ed25519 signatures, a canonical encoding hashed before signing, a replay ledger,
