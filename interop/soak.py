@@ -44,7 +44,10 @@ With `--dsn` the soak starts no database of its own: it uses the one at that add
 starts it with `--db-start-cmd` (both required, each run as a program with its arguments, no shell). `--net-faults` names a
 JSON file of faults the chaos loop also injects between the workers and the database, each a pair of commands:
 `{"cut": {"on": ["ip", "link", "set", "vh0", "down"], "off": [...]}}`. A fault is always switched off again before the
-chaos loop goes on. Without `--dsn` nothing about the run changes.
+chaos loop goes on. Without `--dsn` nothing about the run changes. Two settings are refused with it: `--mid-commit`, whose cut
+kills a database backend by its process id and so only works when the server runs on the same machine (elsewhere it would
+silently do nothing), and `--state-dir`, until resuming a run against a database the soak does not own is designed.
+`interop/soak_netns.py` runs this with PostgreSQL in its own network namespace on one machine.
 
 CHECKPOINTS (for runs of hours or days, on a host that may restart)
 
@@ -376,6 +379,8 @@ def run(seconds: float = 60.0, workers: int = 6, ids: int = 30, seed: int = 1, s
         verbose: bool = True, mid_commit: float = 0.0, min_cuts: int = 0, max_extend_s: float = 90.0,
         state_dir: str = "", resume: bool = False, checkpoint_every: float = 600.0,
         remote: Optional[RemoteDatabase] = None) -> Dict[str, Any]:
+    if remote is not None and (state_dir or mid_commit > 0):
+        raise ValueError("a database the soak does not own cannot be used with --state-dir or --mid-commit")
     if state_dir:
         return _run_checkpointed(seconds, workers, ids, seed, server_kills, verbose, mid_commit, min_cuts, max_extend_s,
                                  state_dir, resume, checkpoint_every)
@@ -610,6 +615,10 @@ def main(argv: List[str]) -> int:
     if opts.dsn:
         if not (opts.db_kill_cmd and opts.db_start_cmd):
             ap.error("--dsn needs --db-kill-cmd and --db-start-cmd")
+        if opts.mid_commit > 0:
+            ap.error("--mid-commit kills a backend by its process id, which works only on the database's own machine; not with --dsn")
+        if opts.state_dir:
+            ap.error("--state-dir is not supported with --dsn yet")
         faults = json.loads(Path(opts.net_faults).read_text(encoding="utf-8")) if opts.net_faults else {}
         for name, pair in faults.items():
             if not (isinstance(pair, dict) and set(pair) == {"on", "off"}

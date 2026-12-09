@@ -1,4 +1,4 @@
-"""The soak against a database it does not own (`interop/soak.py --dsn`, Step 4.1).
+"""The soak against a database it does not own (`interop/soak.py --dsn`, Steps 4.1 and 4.2).
 
 The database here is a throwaway cluster on this machine, started by the test, so the run works anywhere the other soak
 tests do; `interop/soak_netns.py` puts it on its own network stack. What is shown: the soak starts no database of its own,
@@ -13,6 +13,8 @@ import os
 import shlex
 import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "interop"))
@@ -58,3 +60,32 @@ def test_a_soak_against_a_database_it_does_not_own_holds_every_invariant_through
     for on, off in zip(lines[0:-2:2], lines[1:-2:2]):               # every fault switched on is switched off before the next
         assert on.startswith("on ") and off == "off " + on[3:]
     assert sorted(lines[-2:]) == ["off blackhole", "off cut"]       # and at the end every fault is switched off once more
+
+
+@pytest.mark.parametrize("extra, why", [
+    (["--mid-commit", "0.1"], "--mid-commit kills a backend by its process id"),
+    (["--state-dir", "{tmp}/state"], "--state-dir is not supported with --dsn"),
+    ([], "--dsn needs --db-kill-cmd and --db-start-cmd"),
+])
+def test_settings_that_would_silently_do_nothing_against_a_database_elsewhere_are_refused(tmp_path, capsys, extra, why):
+    """Step 4.2. The mid-commit cut signals a process on this machine, so against a server elsewhere it would quietly not
+    happen; resuming a run on a database the soak does not own is not designed. Both stop the run before anything starts."""
+    base = ["--seconds", "1", "--dsn", "host=127.0.0.1 port=1 user=postgres dbname=postgres"]
+    cmds = ["--db-kill-cmd", "true", "--db-start-cmd", "true"] if extra else []
+    with pytest.raises(SystemExit) as exc:
+        soak.main(base + cmds + [a.replace("{tmp}", str(tmp_path)) for a in extra])
+    assert exc.value.code == 2 and why in capsys.readouterr().err
+    with pytest.raises(ValueError):
+        soak.run(seconds=1, verbose=False, mid_commit=0.1, remote=soak.RemoteDatabase("host=127.0.0.1", ["true"], ["true"]))
+
+
+def test_the_remote_settings_are_refused_without_dsn_and_a_malformed_fault_file_is_refused(tmp_path, capsys):
+    with pytest.raises(SystemExit) as exc:
+        soak.main(["--seconds", "1", "--db-kill-cmd", "true"])
+    assert exc.value.code == 2 and "need --dsn" in capsys.readouterr().err
+    bad = tmp_path / "faults.json"
+    bad.write_text(json.dumps({"cut": {"on": "ip link set vh0 down", "off": ["ip", "link", "set", "vh0", "up"]}}))
+    with pytest.raises(SystemExit) as exc:
+        soak.main(["--seconds", "1", "--dsn", "host=127.0.0.1", "--db-kill-cmd", "true", "--db-start-cmd", "true",
+                   "--net-faults", str(bad)])
+    assert exc.value.code == 2 and "'cut' must be" in capsys.readouterr().err
