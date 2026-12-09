@@ -42,3 +42,17 @@ def test_the_implementers_guide_states_the_uai1_suite_scope_and_names_only_tests
     named = set(re.findall(r"`((?:cns_interop/)?tests/test_\w+\.py)`", text))
     assert len(named) >= 10
     assert [n for n in sorted(named) if not (ROOT / n).is_file()] == []
+
+
+def test_the_deferred_refusal_category_has_a_revisit_trigger_and_says_what_it_would_not_catch():
+    """Step 3.5: Annex B item 2 is deferred with a dated trigger, not open-ended, and names the refusals a category misses."""
+    text = (ROOT / "docs" / "interop" / "UAI-2.md").read_text(encoding="utf-8")
+    annex = text[text.index("## Annex B"):text.index("### Open items for later revisions")]
+    item = " ".join(re.split(r"\n(?=\d+\. \*\*)", annex)[2].split())
+    assert item.startswith("2. **Refusals"), item[:60]
+    decided = re.search(r"\*\*Decided (20\d\d-\d\d-\d\d): deferred", item)
+    trigger = re.search(r"\*\*Revisit trigger, set (20\d\d-\d\d-\d\d):\*\* .*?first outside implementation report .*?"
+                        r"or on (20\d\d-\d\d-\d\d), whichever comes first", item)
+    assert decided and trigger, "Annex B item 2 must be deferred with a dated revisit trigger"
+    assert decided.group(1) <= trigger.group(1) < trigger.group(2), "the revisit date must come after the decision"
+    assert "declines in plain text" in item and "`complete`" in item

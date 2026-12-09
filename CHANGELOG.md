@@ -4,6 +4,10 @@ The wire format has its own version (`uai/1`) and does not change with the packa
 
 ## 0.1.0 (not yet tagged)
 
+Changed
+- UAI-2 Annex B item 2 (one category for refusals and malformed answers) now has a revisit trigger: the first outside
+  implementation report or 2027-03-01, whichever comes first. Text only; revision 1 is unchanged.
+
 Added
 - `SECURITY.md`: how to report a vulnerability privately, what to review (key handling, transport, reading a
   provider's answer), the threat model in plain words, and what is out of scope. It says no independent review has
