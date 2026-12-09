@@ -5,6 +5,9 @@ The wire format has its own version (`uai/1`) and does not change with the packa
 ## 0.1.0 (not yet tagged)
 
 Added
+- Evidence of a 2-hour checkpointed soak (`evidence/live-runs/2026-12-09-soak-2h/`): zero findings, resumed twice.
+- `interop/soak.py --min-net-faults`: a run against a database elsewhere continues until that many network faults were
+  injected, so the soak's fault tests no longer depend on chance.
 - `interop/soak.py --dsn`: the soak can run against a database it does not own, crashing and restarting it with the
   operator's commands and injecting network faults; `--mid-commit` and `--state-dir` are refused with it.
   `interop/soak_netns.py` runs it with PostgreSQL on its own network stack on one machine, with cable cuts and blackholes.

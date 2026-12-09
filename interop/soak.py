@@ -44,7 +44,8 @@ With `--dsn` the soak starts no database of its own: it uses the one at that add
 starts it with `--db-start-cmd` (both required, each run as a program with its arguments, no shell). `--net-faults` names a
 JSON file of faults the chaos loop also injects between the workers and the database, each a pair of commands:
 `{"cut": {"on": ["ip", "link", "set", "vh0", "down"], "off": [...]}}`. A fault is always switched off again before the
-chaos loop goes on. Without `--dsn` nothing about the run changes. Two settings are refused with it: `--mid-commit`, whose cut
+chaos loop goes on. When a fault is injected is chance, so `--min-net-faults N` keeps the run going past --seconds until N
+were, up to --max-extend seconds (as --min-cuts does for cuts). Without `--dsn` nothing about the run changes. Two settings are refused with it: `--mid-commit`, whose cut
 kills a database backend by its process id and so only works when the server runs on the same machine (elsewhere it would
 silently do nothing), and `--state-dir`, until resuming a run against a database the soak does not own is designed.
 `interop/soak_netns.py` runs this with PostgreSQL in its own network namespace on one machine.
@@ -315,7 +316,7 @@ def worker(dsn: str, table: str, audit: str, seed: int, ids: int, deadline: Any,
 
 def _segment(cluster: Any, table: str, audit: str, work: str, rnd: random.Random, workers: int, ids: int, mid_commit: float,
              seconds: float, server_kills: int, kills: Dict[str, int], min_cuts: int, max_extend_s: float,
-             beat: Optional[Callable[[], None]] = None) -> float:
+             beat: Optional[Callable[[], None]] = None, min_net_faults: int = 0) -> float:
     """Run the workers and the chaos loop for `seconds` (longer if `min_cuts` asks for it), then stop the workers.
     `kills` is updated in place. `beat`, if given, is called about every 30 s. Returns how long it ran, in seconds."""
     started = time.time()
@@ -338,6 +339,9 @@ def _segment(cluster: Any, table: str, audit: str, work: str, rnd: random.Random
             if (mid_commit > 0 and min_cuts > 0 and _count(work, "mid-commit-cut") < min_cuts
                     and time.time() < started + seconds + max_extend_s):
                 deadline.value = time.time() + 2.0
+            elif (min_net_faults > 0 and sum(v for k, v in kills.items() if k.startswith("net:")) < min_net_faults
+                    and time.time() < started + seconds + max_extend_s):
+                deadline.value = time.time() + 2.0  # the same for network faults: chance decides when one is injected
             else:
                 break
         time.sleep(0.25)
@@ -378,7 +382,7 @@ def _segment(cluster: Any, table: str, audit: str, work: str, rnd: random.Random
 def run(seconds: float = 60.0, workers: int = 6, ids: int = 30, seed: int = 1, server_kills: int = -1,
         verbose: bool = True, mid_commit: float = 0.0, min_cuts: int = 0, max_extend_s: float = 90.0,
         state_dir: str = "", resume: bool = False, checkpoint_every: float = 600.0,
-        remote: Optional[RemoteDatabase] = None) -> Dict[str, Any]:
+        remote: Optional[RemoteDatabase] = None, min_net_faults: int = 0) -> Dict[str, Any]:
     if remote is not None and (state_dir or mid_commit > 0):
         raise ValueError("a database the soak does not own cannot be used with --state-dir or --mid-commit")
     if state_dir:
@@ -399,7 +403,8 @@ def run(seconds: float = 60.0, workers: int = 6, ids: int = 30, seed: int = 1, s
         with psycopg.connect(cluster.dsn, autocommit=True) as db:
             db.execute(f"CREATE TABLE {table}_effects (key text PRIMARY KEY, n int NOT NULL)")
         kills = {"server": 0, "worker": 0}
-        ran = _segment(cluster, table, audit, work, rnd, workers, ids, mid_commit, seconds, server_kills, kills, min_cuts, max_extend_s)
+        ran = _segment(cluster, table, audit, work, rnd, workers, ids, mid_commit, seconds, server_kills, kills, min_cuts, max_extend_s,
+                       min_net_faults=min_net_faults)
         report["kills"] = kills
         report["ran_seconds"] = round(ran, 1)
         report["extended_seconds"] = round(max(0.0, ran - seconds), 1)
@@ -607,6 +612,8 @@ def main(argv: List[str]) -> int:
     ap.add_argument("--dsn", default="", help="use the database at this address instead of starting one (see A DATABASE ELSEWHERE)")
     ap.add_argument("--db-kill-cmd", default="", help="with --dsn: the command that crashes that database server")
     ap.add_argument("--db-start-cmd", default="", help="with --dsn: the command that starts it again")
+    ap.add_argument("--min-net-faults", type=int, default=0,
+                    help="with --net-faults: keep running past --seconds until this many network faults were injected")
     ap.add_argument("--net-faults", default="", help="with --dsn: a JSON file of network faults, each {\"on\": [...], \"off\": [...]}")
     opts = ap.parse_args(argv)
     if opts.resume and not opts.state_dir:
@@ -627,9 +634,11 @@ def main(argv: List[str]) -> int:
         remote = RemoteDatabase(opts.dsn, shlex.split(opts.db_kill_cmd), shlex.split(opts.db_start_cmd), faults)
     elif opts.db_kill_cmd or opts.db_start_cmd or opts.net_faults:
         ap.error("--db-kill-cmd, --db-start-cmd and --net-faults need --dsn")
+    if opts.min_net_faults and not opts.net_faults:
+        ap.error("--min-net-faults needs --net-faults")
     rep = run(opts.seconds, opts.workers, opts.ids, opts.seed, opts.server_kills, mid_commit=opts.mid_commit,
               min_cuts=opts.min_cuts, max_extend_s=opts.max_extend, state_dir=opts.state_dir, resume=opts.resume,
-              checkpoint_every=opts.checkpoint_every, remote=remote)
+              checkpoint_every=opts.checkpoint_every, remote=remote, min_net_faults=opts.min_net_faults)
     if opts.out:
         Path(opts.out).write_text(json.dumps(rep, indent=1, sort_keys=True) + "\n")
     return 0 if rep.get("ok") else 1

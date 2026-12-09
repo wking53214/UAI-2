@@ -1,0 +1,59 @@
+{
+ "ambiguous": 1657,
+ "ambiguous_committed": 1524,
+ "ambiguous_rolled_back": 133,
+ "audit_entries": 113109,
+ "checkpoint_every": 900.0,
+ "effects": 92698,
+ "extended_seconds": 1.7,
+ "findings": [],
+ "gaps": [
+  {
+   "credited_seconds": 452.5,
+   "last_seen": "2026-12-09T15:24:09Z",
+   "resumed": "2026-12-09T18:19:20Z",
+   "segment": 0,
+   "started": "2026-12-09T15:16:36Z"
+  },
+  {
+   "credited_seconds": 728.1,
+   "last_seen": "2026-12-09T18:31:28Z",
+   "resumed": "2026-12-09T18:57:09Z",
+   "segment": 1,
+   "started": "2026-12-09T18:19:20Z"
+  }
+ ],
+ "ids": 40,
+ "interruptions": 2,
+ "invocations": 3,
+ "kills": {
+  "server": 641,
+  "worker": 641
+ },
+ "ledger_committed": 92698,
+ "mid_commit": 0.05,
+ "min_cuts": 0,
+ "ok": true,
+ "paused_seconds": 21.6,
+ "ran_seconds": 7201.7,
+ "seconds": 7200.0,
+ "seed": 20261209,
+ "segments": 7,
+ "state_dir": "/var/tmp/uai-soak/run2h",
+ "tally": {
+  "abandoned": 11059,
+  "ambiguous": 1669,
+  "commit-lease_lost": 7342,
+  "committed": 91796,
+  "db-error": 2436,
+  "mid-commit-cut": 1512,
+  "released": 13739,
+  "reserve-replayed": 1261192,
+  "reserve-unavailable": 22552,
+  "reserved": 138027,
+  "unavailable-unavailable": 4510
+ },
+ "told_committed": 91796,
+ "uninterrupted": false,
+ "workers": 8
+}

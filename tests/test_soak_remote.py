@@ -42,7 +42,7 @@ def test_a_soak_against_a_database_it_does_not_own_holds_every_invariant_through
             _as_owner(f"{cluster.bin}/pg_ctl -D {cluster.dir} -l {cluster.dir}/log -w -t 30 start"),
             {"cut": {"on": _recorder(faults_log, "on cut"), "off": _recorder(faults_log, "off cut")},
              "blackhole": {"on": _recorder(faults_log, "on blackhole"), "off": _recorder(faults_log, "off blackhole")}})
-        report = soak.run(seconds=30, workers=6, ids=6, seed=7, verbose=False, remote=remote)
+        report = soak.run(seconds=30, workers=6, ids=6, seed=7, verbose=False, remote=remote, min_net_faults=2)
         server_log = Path(cluster.dir, "log").read_text(errors="replace")
     finally:
         cluster.cleanup()
@@ -56,7 +56,7 @@ def test_a_soak_against_a_database_it_does_not_own_holds_every_invariant_through
     assert "not-a-real-secret" not in json.dumps(report)
     lines = faults_log.read_text().splitlines()
     injected = sum(v for k, v in report["kills"].items() if k.startswith("net:"))
-    assert injected > 0 and len(lines) == 2 * injected + 2
+    assert injected >= 2 and len(lines) == 2 * injected + 2              # extended until two faults were injected
     for on, off in zip(lines[0:-2:2], lines[1:-2:2]):               # every fault switched on is switched off before the next
         assert on.startswith("on ") and off == "off " + on[3:]
     assert sorted(lines[-2:]) == ["off blackhole", "off cut"]       # and at the end every fault is switched off once more
