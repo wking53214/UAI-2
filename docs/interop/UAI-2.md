@@ -353,6 +353,10 @@ implementation's own tests cover it. Item 5, a path only the Python reference ha
    example `refused`) would need a new revision. **Decided 2026-12-04: deferred to a later revision.** Revision 1 keeps
    `invalid_response` for both. A new category changes the text, both implementations and the suite, so it waits
    until an outside implementer can take part in the change.
+   **Revisit trigger, set 2026-12-09:** this item is decided again at the first outside implementation report (issue
+   #80) or on 2027-03-01, whichever comes first. A new category would separate only the refusals a provider flags (a
+   refusal field, a safety ending, a block reason); a model that declines in plain text with a normal ending would
+   still be `complete`, and the decision must say so.
 3. **Settled 2026-12-04, in the reference.** Cloudflare's newer models were treated as if they never reported an
    ending, so a newer model that said `length` was failed with `invalid_response`. Sections 3.3 and 3.4 decide it: that
    answer did report its ending and is returned with `max_tokens`, as Node already did. Only the older answer shape,

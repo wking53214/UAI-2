@@ -31,10 +31,24 @@ contents, so removing the path would leave records that no longer verify. They a
 One record per execution, with linked stages: `request` (the digest of the logical request; the prompt is not stored) →
 `adapter_invocation` (what the adapter reported) → `normalized_response` (the fields read from the answer, and their digest) →
 `final`, which names its children and carries `record_sha256`, a SHA-256 over the canonical JSON of the whole record. That digest was
-re-checked for both files by the retired independent validator (`uai2_provenance_validate.py`, not on this branch): both pass.
+re-checked for both files by the retired independent validator (`uai2_provenance_validate.py`, not on `main`; see below): both pass.
 
 The current record (`cns_interop.providers.Provenance`, format `uai.provenance.v1`) is a different, flatter format. It digests the exact
 request and response bytes rather than a logical request.
+
+The two names differ by one character: `uai2.provenance.v1` (these files) and `uai.provenance.v1` (UAI-2 section 7, the current
+code). They are not versions of one format.
+
+## Where the code that made them is
+
+Since 2026-12-03 the recovered code is on the branch `parked/uai2-provenance`, at commit
+`61b21bac0836e8243f4634d6b6418810162ee7a2` (pull request #85, closed without merging on 2026-12-09; kept as an archive, not for
+merge). Its `PARKED.md` says what it holds and why it stays off `main`. That the branch holds the code exactly as it ran on 2026-11-06
+is CLAIMED by its recovery commits: the salvage commit `118c8aa` is in a local bundle, not on GitHub, so the trees cannot be compared
+here. EXECUTED on 2026-12-09: the branch's copies of all seven files are byte-identical to the ones in this folder, and its
+`uai2_provenance_validate.py`, run as `python3 -I uai2_provenance_validate.py <file>` from a checkout of that commit, passes both
+`uai2.provenance.v1` records and fails a copy of the success record with its outcome changed. The live calls themselves cannot be
+re-run: they used keys and providers as they were that day.
 
 ## What this does not show
 
