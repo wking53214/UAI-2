@@ -10,8 +10,12 @@ restarts that server, kills workers, and also injects two network faults between
 * `cut`: the cable is unplugged (`ip link set ... down`), so a connection attempt fails at once and an open one breaks;
 * `blackhole`: every packet to the database is dropped (`iptables ... -j DROP`), so a caller hears nothing and waits.
 
-What it is NOT: separate machines. The database and the workers share one kernel, one clock and one disk. This kernel may also
-lack the module for added delay or packet loss, so neither is injected. The report says so under `setup`.
+With `--net-delay-ms D` and `--net-loss-pct L` the cable is also slow and lossy for the whole run, in both directions
+(`tc qdisc ... netem delay Dms loss L%` on each end). That needs the kernel's netem module: where it is missing the run stops
+with an error before anything starts, rather than run without them.
+
+What it is NOT: separate machines. The database and the workers share one kernel, one clock and one disk. The report says what
+it was under `setup`.
 
 Everything it makes is removed at the end, whatever happened. Arguments other than its own are passed to the soak.
 """
@@ -26,7 +30,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import List
+from typing import List, Tuple
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -34,8 +38,26 @@ sys.path.insert(0, str(HERE.parent / "cns_interop" / "tests"))
 import soak  # type: ignore[import-not-found]  # noqa: E402
 from pg_cluster import bindir  # type: ignore[import-not-found]  # noqa: E402
 
-SETUP = ("same machine, PostgreSQL in its own network namespace behind a veth pair; network faults: link cut and blackhole; "
-         "no added delay or packet loss; NOT separate hosts")
+def setup_line(delay_ms: float, loss_pct: float) -> str:
+    impaired = (f"added delay {delay_ms:g} ms and packet loss {loss_pct:g} percent each way" if delay_ms or loss_pct
+                else "no added delay or packet loss")
+    return ("same machine, PostgreSQL in its own network namespace behind a veth pair; network faults: link cut and blackhole; "
+            f"{impaired}; NOT separate hosts")
+
+
+def _own_options(argv: List[str]) -> Tuple[List[str], float, float]:
+    """Take --net-delay-ms and --net-loss-pct out of the arguments; the rest go to the soak."""
+    rest, delay, loss = [], 0.0, 0.0
+    it = iter(argv)
+    for a in it:
+        if a in ("--net-delay-ms", "--net-loss-pct"):
+            value = float(next(it))
+            if not 0 <= value <= (10_000 if a == "--net-delay-ms" else 50):
+                raise SystemExit(f"{a} {value:g} is out of range")
+            delay, loss = (value, loss) if a == "--net-delay-ms" else (delay, value)
+        else:
+            rest.append(a)
+    return rest, delay, loss
 
 
 def _sh(cmd: List[str], check: bool = True) -> subprocess.CompletedProcess:  # type: ignore[type-arg]
@@ -47,6 +69,7 @@ def _as_postgres(ns: str, cmd: str) -> List[str]:
 
 
 def main(argv: List[str]) -> int:
+    argv, delay_ms, loss_pct = _own_options(argv)
     if os.geteuid() != 0:
         print("soak_netns.py needs root: it makes a network namespace and firewall rules", file=sys.stderr)
         return 2
@@ -75,6 +98,14 @@ def main(argv: List[str]) -> int:
         _sh(["ip", "netns", "exec", ns, "ip", "addr", "add", f"{db_ip}/30", "dev", db_if])
         _sh(["ip", "netns", "exec", ns, "ip", "link", "set", db_if, "up"])
         _sh(["ip", "netns", "exec", ns, "ip", "link", "set", "lo", "up"])
+        if delay_ms or loss_pct:
+            netem = ["netem", "delay", f"{delay_ms:g}ms", "loss", f"{loss_pct:g}%"]
+            for side in (["tc", "qdisc", "add", "dev", host_if, "root"], ["ip", "netns", "exec", ns, "tc", "qdisc", "add", "dev", db_if, "root"]):
+                done = _sh([*side, *netem], check=False)
+                if done.returncode != 0:
+                    print(f"soak_netns.py: cannot add delay or loss ({done.stderr.strip()}); this kernel may lack the netem module. "
+                          "Nothing was run.", file=sys.stderr)
+                    return 3
         _sh(["su", "postgres", "-c", f"{bin_}/initdb -D {data} -A trust -U postgres"])
         with open(os.path.join(data, "postgresql.conf"), "a") as fh:
             fh.write(f"\nlisten_addresses = '{db_ip}'\nport = 5432\nunix_socket_directories = '{sock}'\nfsync = on\n")
@@ -91,8 +122,18 @@ def main(argv: List[str]) -> int:
                           "--db-kill-cmd", shlex.join(kill), "--db-start-cmd", shlex.join(start), "--net-faults", faults_file])
         if out and os.path.exists(out):
             report = json.loads(Path(out).read_text(encoding="utf-8"))
-            report["setup"] = SETUP
+            report["setup"] = setup_line(delay_ms, loss_pct)
+            if delay_ms or loss_pct:
+                # The cable was unplugged and plugged back in many times: say whether the delay and loss were still on at the end.
+                shown = (_sh(["tc", "qdisc", "show", "dev", host_if], check=False).stdout
+                         + _sh(["ip", "netns", "exec", ns, "tc", "qdisc", "show", "dev", db_if], check=False).stdout)
+                report["netem_at_end"] = shown.count("netem") == 2
+                if not report["netem_at_end"]:
+                    report["ok"] = False
+                    report.setdefault("findings", []).append("SETUP: the added delay or loss was no longer applied at the end")
             Path(out).write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
+            if not report["ok"]:
+                code = 1
         return int(code)
     finally:
         while _sh(["iptables", "-D", *drop], check=False).returncode == 0:
