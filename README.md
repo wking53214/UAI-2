@@ -97,7 +97,7 @@ The example is [interop/examples/uai_quickstart.py](interop/examples/uai_quickst
 It screens one document against one rule: monthly income of at least 450000 cents.
 
 1. `uai.connect("groq", "llama-3.3-70b-versatile")` builds a provider client and reads the key from the
-   environment. Nothing is sent. (`uai.connect` offers six provider routes; two of them only when the caller opts in, see "Provider routes" below.)
+   environment. Nothing is sent. (`uai.connect` offers seven provider routes; two of them only when the caller opts in, see "Provider routes" below.)
 2. A requester commits a document with three fields and asks a decider to screen it. They agree terms: the decider
    will see two fields. The name on the document is never disclosed.
 3. The decider sends those two fields to the model and asks for a verdict in a fixed format.
@@ -165,7 +165,7 @@ Provider routes, by whether the client for each has been run against the real se
 
 | Route | Run against the real service |
 |---|---|
-| Anthropic, Google Gemini, Groq, Cloudflare Workers AI | yes |
+| Anthropic, Google Gemini, Groq, Cloudflare Workers AI, OpenRouter (a free model, two calls, 2026-11-17) | yes |
 | OpenAI, Azure OpenAI (also reachable under the older name `copilot`) | **no**; tested against stand-ins only. `uai.connect` refuses them unless the caller passes `allow_untested=True` |
 
 ## Re-check on 2026-12-06: what was run, and what could not be
@@ -215,7 +215,7 @@ open item, and an honest answer may be "a particular combination, and a rule abo
   No streaming, tools or conversation. Its specification ([docs/interop/UAI-2.md](docs/interop/UAI-2.md)) was
   written from the one implementation. A 105-case conformance suite checks it against a stand-in provider. A second
   implementation (Node) was written from the specification and passes it, but by the same project, not independently.
-- **Two of six routes have never been run live, and the front door never has.** `uai.connect` refuses those two
+- **Two of seven routes have never been run live, and the front door never has.** `uai.connect` refuses those two
   unless the caller passes `allow_untested=True`. The live runs called the provider clients directly. The single
   entry point, the typed interface and the signed record of a provider call have been
   exercised only against stand-ins.
@@ -344,7 +344,9 @@ GitHub retired GitHub Models on 2026-07-30, so the old name `copilot` now reache
   from a different company (ChatGPT); no record of that review is in this repository.
 - **Earlier internal reviews.** Some older documents here mention an "external assessment", an "independent
   review", and Go and Rust implementations written from the documents alone. These were AI sessions run by the
-  author. Their source and transcripts are not in this repository, so they cannot be reproduced from it. The scored
+  author. Their source and transcripts are not in this repository, so they cannot be reproduced from it. A Java receiver
+  written from the kit alone, also by the project, passed 72 of 72; its faults are listed in
+  `evidence/independent-implementations/2026-11-17-java.md`. It is internal too, and shows little about an outside reader. The scored
   assessments under `docs/interop/` are internal working notes with self-assigned scores.
 - **Why this matters for a reviewer.** Tests, a second implementation and reviews that share one origin can share
   one blind spot. An implementation by people working only from the specification is the check this project cannot

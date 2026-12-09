@@ -113,7 +113,7 @@ Added
   written from `docs/interop/UAI-2.md` and the suite without consulting the Python source. It passes all 52 cases,
   and `tests/test_uai2_node.py` shows the suite catches twelve deliberate defects in it. It follows the specification
   text where Annex B items 3, 4, 6 and 7 say the reference does not. CI runs the suite against it.
-- `uai.connect` and `uai.from_env`: one way in, six provider routes (GitHub Models, a seventh, was retired by GitHub on 2026-07-30).
+- `uai.connect` and `uai.from_env`: one way in, six routes at that release (GitHub Models, a seventh, was retired by GitHub on 2026-07-30).
 - `cns_interop.providers`: Groq and Cloudflare Workers AI clients beside Anthropic, Gemini, OpenAI and Copilot.
 - The `provider-call` evidence kind: a pass can carry the decider's signed record of the provider call.
 - `docs/QUICKSTART.md` and `interop/examples/uai_quickstart.py`.

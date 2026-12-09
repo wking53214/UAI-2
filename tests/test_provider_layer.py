@@ -28,8 +28,8 @@ from cns_interop.providers import (ProvenanceLog, anthropic_complete, cloudflare
                                    gemini_complete, groq_complete, openai_complete, openrouter_complete)
 
 KEY = "sk-test-SECRET-0123456789abcdef"
-ALL = ["anthropic", "gemini", "openai", "copilot", "copilot-azure", "groq", "cloudflare"]   # the routes `uai.connect` offers
-ALL_ROUTES = ALL + ["openrouter"]            # the clients in this layer; OpenRouter is not offered by the front door yet
+ALL = ["anthropic", "gemini", "openai", "copilot", "copilot-azure", "groq", "cloudflare", "openrouter"]   # the routes `uai.connect` offers
+ALL_ROUTES = ALL                             # the clients in this layer
 NEW = ["groq", "cloudflare", "openrouter"]
 LABEL = {"anthropic": "anthropic", "gemini": "google", "openai": "openai", "copilot": "copilot-github-models",
          "copilot-azure": "copilot-azure-openai", "groq": "groq", "cloudflare": "cloudflare-workers-ai", "openrouter": "openrouter"}

@@ -13,7 +13,7 @@ WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven"
 
 def test_the_route_count_the_docs_state_for_connect_is_the_number_of_distinct_routes():
     distinct = len({id(spec) for spec in uai.PROVIDERS.values()})   # `copilot` is a second name for the Azure OpenAI route
-    assert distinct == 6
+    assert distinct == 7
     stated = []
     for rel in ("README.md", "CHANGELOG.md"):
         for line in (ROOT / rel).read_text(encoding="utf-8").splitlines():

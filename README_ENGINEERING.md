@@ -248,7 +248,7 @@ Routes in the module, and their status:
 | `openai_complete` | OpenAI Chat Completions | `openai`, only with `allow_untested=True` | `authorization: Bearer` | 512 | **no** |
 | `copilot_complete`, route `azure-openai` | Azure OpenAI deployment | `copilot-azure`, and `copilot` as an alias, only with `allow_untested=True` | `api-key` | 512 | **no** |
 | `copilot_complete`, route `github-models` | GitHub Models | not offered | `authorization: Bearer` | 512 | no; the service was retired by GitHub on 2026-07-30 |
-| `openrouter_complete` | OpenRouter (Chat Completions format) | not offered | `authorization: Bearer` | 512 | yes: `evidence/live-runs/2026-11-17-openrouter-adapter/` (1 of 2 calls valid) and as a juror in `2026-11-17-jury-current-prompt/` (23 rows) |
+| `openrouter_complete` | OpenRouter (Chat Completions format) | `openrouter` | `authorization: Bearer` | 512 | yes: `evidence/live-runs/2026-11-17-openrouter-adapter/` (1 of 2 calls valid) and as a juror in `2026-11-17-jury-current-prompt/` (23 rows) |
 
 That is seven client functions, eight routes, six of them reachable through `uai.connect`. Other documents say
 "seven routes": they count these without OpenRouter.

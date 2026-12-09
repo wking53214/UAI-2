@@ -53,6 +53,7 @@ PROVIDERS: Mapping[str, _Spec] = {
     "copilot-azure": _Spec("copilot-azure-openai", ("AZURE_OPENAI_API_KEY",), _p.copilot_complete,
                            extra=(("base_url", "AZURE_OPENAI_ENDPOINT"),), fixed=(("route", "azure-openai"),)),
     "groq": _Spec("groq", ("GROQ_API_KEY",), _p.groq_complete),
+    "openrouter": _Spec("openrouter", ("OPENROUTER_API_KEY",), _p.openrouter_complete),
     "cloudflare": _Spec("cloudflare-workers-ai", ("CLOUDFLARE_API_TOKEN",), _p.cloudflare_complete,
                         extra=(("account_id", "CLOUDFLARE_ACCOUNT_ID"),), reports_finish=False),
 }
