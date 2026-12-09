@@ -35,6 +35,17 @@ Reaching that window is a matter of timing, and a short run on a fast runner can
 run going past --seconds until N commits were really cut off in flight, up to --max-extend seconds; the report says how long it ran
 (`ran_seconds`, `extended_seconds`). Nothing about the invariants is relaxed: a run that never reaches the window still shows zero cuts.
 
+A DATABASE ELSEWHERE (for the ledger with the database on another network stack or another host)
+
+    python interop/soak.py --seconds 1200 --dsn "host=10.200.0.2 port=5432 user=postgres dbname=postgres" \
+        --db-kill-cmd "<crash the server>" --db-start-cmd "<start it again>" --net-faults faults.json
+
+With `--dsn` the soak starts no database of its own: it uses the one at that address, crashes it with `--db-kill-cmd` and
+starts it with `--db-start-cmd` (both required, each run as a program with its arguments, no shell). `--net-faults` names a
+JSON file of faults the chaos loop also injects between the workers and the database, each a pair of commands:
+`{"cut": {"on": ["ip", "link", "set", "vh0", "down"], "off": [...]}}`. A fault is always switched off again before the
+chaos loop goes on. Without `--dsn` nothing about the run changes.
+
 CHECKPOINTS (for runs of hours or days, on a host that may restart)
 
     python interop/soak.py --seconds 86400 --state-dir /var/lib/uai-soak/run1 --checkpoint-every 600 --out report.json
@@ -72,7 +83,9 @@ import json
 import multiprocessing as mp
 import os
 import random
+import shlex
 import signal
+import subprocess
 import sys
 import tempfile
 import threading
@@ -176,6 +189,48 @@ def _kill_backend_soon(pid: int, delay_s: float) -> threading.Event:
 
     threading.Thread(target=fire, daemon=True).start()
     return cancelled
+
+
+class RemoteDatabase:
+    """A database the soak does not own: reached at `dsn`, crashed and started by the operator's commands, with network faults
+    the chaos loop can switch on and off. It has the parts of `Cluster` the soak uses."""
+
+    def __init__(self, dsn: str, kill_cmd: List[str], start_cmd: List[str],
+                 net_faults: Optional[Dict[str, Dict[str, List[str]]]] = None) -> None:
+        self.dsn, self.kill_cmd, self.start_cmd = dsn, kill_cmd, start_cmd
+        self.net_faults = dict(net_faults or {})
+
+    @staticmethod
+    def _call(cmd: List[str]) -> None:
+        subprocess.run(cmd, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)  # noqa: S603
+
+    def kill(self) -> None:
+        self._call(self.kill_cmd)
+
+    def start(self) -> None:
+        self._call(self.start_cmd)
+
+    def fault(self, name: str, on: bool) -> None:
+        self._call(self.net_faults[name]["on" if on else "off"])
+
+    def wait_ready(self, timeout: float = 30) -> None:
+        end = time.time() + timeout
+        while time.time() < end:
+            try:
+                psycopg.connect(self.dsn, connect_timeout=1).close()
+                return
+            except psycopg.Error:
+                time.sleep(0.2)
+        raise AssertionError("the database at --dsn did not become ready")
+
+    def where(self) -> Dict[str, Any]:
+        """Where the database is, for the report: host and port only, never a password."""
+        info = psycopg.conninfo.conninfo_to_dict(self.dsn)
+        return {"host": info.get("host"), "port": info.get("port"), "net_faults": sorted(self.net_faults)}
+
+    def cleanup(self) -> None:
+        for name in self.net_faults:
+            self.fault(name, False)  # never leave a fault switched on
 
 
 def worker(dsn: str, table: str, audit: str, seed: int, ids: int, deadline: Any, outdir: str, wid: int,
@@ -297,6 +352,14 @@ def _segment(cluster: Any, table: str, audit: str, work: str, rnd: random.Random
                 time.sleep(rnd.uniform(0.5, 2.0))
                 cluster.start()
                 cluster.wait_ready()
+            elif getattr(cluster, "net_faults", None) and rnd.random() < 0.4:
+                name = rnd.choice(sorted(cluster.net_faults))
+                cluster.fault(name, True)
+                try:
+                    time.sleep(rnd.uniform(0.5, 3.0))
+                finally:
+                    cluster.fault(name, False)
+                kills["net:" + name] = kills.get("net:" + name, 0) + 1
             else:
                 victim = rnd.choice(list(procs.values()))
                 if victim.is_alive() and victim.pid:
@@ -311,7 +374,8 @@ def _segment(cluster: Any, table: str, audit: str, work: str, rnd: random.Random
 
 def run(seconds: float = 60.0, workers: int = 6, ids: int = 30, seed: int = 1, server_kills: int = -1,
         verbose: bool = True, mid_commit: float = 0.0, min_cuts: int = 0, max_extend_s: float = 90.0,
-        state_dir: str = "", resume: bool = False, checkpoint_every: float = 600.0) -> Dict[str, Any]:
+        state_dir: str = "", resume: bool = False, checkpoint_every: float = 600.0,
+        remote: Optional[RemoteDatabase] = None) -> Dict[str, Any]:
     if state_dir:
         return _run_checkpointed(seconds, workers, ids, seed, server_kills, verbose, mid_commit, min_cuts, max_extend_s,
                                  state_dir, resume, checkpoint_every)
@@ -319,9 +383,11 @@ def run(seconds: float = 60.0, workers: int = 6, ids: int = 30, seed: int = 1, s
     work = tempfile.mkdtemp(prefix="uai-soak-")
     audit = os.path.join(work, "audit.jsonl")
     table = "soak_" + uuid.uuid4().hex[:10]
-    cluster = Cluster().start()
+    cluster: Any = remote if remote is not None else Cluster().start()
     report: Dict[str, Any] = {"seconds": seconds, "workers": workers, "ids": ids, "seed": seed, "mid_commit": mid_commit,
                               "min_cuts": min_cuts, "findings": []}
+    if remote is not None:
+        report["database"] = remote.where()
     try:
         cluster.wait_ready()
         PostgresLedger(cluster.dsn, table=table)
@@ -533,12 +599,28 @@ def main(argv: List[str]) -> int:
     ap.add_argument("--checkpoint-every", type=float, default=600.0,
                     help="with --state-dir: seconds of traffic between checkpoints (the workers pause briefly at each one)")
     ap.add_argument("--resume", action="store_true", help="with --state-dir: carry on from its checkpoint")
+    ap.add_argument("--dsn", default="", help="use the database at this address instead of starting one (see A DATABASE ELSEWHERE)")
+    ap.add_argument("--db-kill-cmd", default="", help="with --dsn: the command that crashes that database server")
+    ap.add_argument("--db-start-cmd", default="", help="with --dsn: the command that starts it again")
+    ap.add_argument("--net-faults", default="", help="with --dsn: a JSON file of network faults, each {\"on\": [...], \"off\": [...]}")
     opts = ap.parse_args(argv)
     if opts.resume and not opts.state_dir:
         ap.error("--resume needs --state-dir")
+    remote = None
+    if opts.dsn:
+        if not (opts.db_kill_cmd and opts.db_start_cmd):
+            ap.error("--dsn needs --db-kill-cmd and --db-start-cmd")
+        faults = json.loads(Path(opts.net_faults).read_text(encoding="utf-8")) if opts.net_faults else {}
+        for name, pair in faults.items():
+            if not (isinstance(pair, dict) and set(pair) == {"on", "off"}
+                    and all(isinstance(c, list) and c and all(isinstance(a, str) for a in c) for c in pair.values())):
+                ap.error(f"--net-faults: {name!r} must be {{\"on\": [program, args...], \"off\": [program, args...]}}")
+        remote = RemoteDatabase(opts.dsn, shlex.split(opts.db_kill_cmd), shlex.split(opts.db_start_cmd), faults)
+    elif opts.db_kill_cmd or opts.db_start_cmd or opts.net_faults:
+        ap.error("--db-kill-cmd, --db-start-cmd and --net-faults need --dsn")
     rep = run(opts.seconds, opts.workers, opts.ids, opts.seed, opts.server_kills, mid_commit=opts.mid_commit,
               min_cuts=opts.min_cuts, max_extend_s=opts.max_extend, state_dir=opts.state_dir, resume=opts.resume,
-              checkpoint_every=opts.checkpoint_every)
+              checkpoint_every=opts.checkpoint_every, remote=remote)
     if opts.out:
         Path(opts.out).write_text(json.dumps(rep, indent=1, sort_keys=True) + "\n")
     return 0 if rep.get("ok") else 1
