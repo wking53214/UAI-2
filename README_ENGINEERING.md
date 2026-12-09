@@ -472,6 +472,8 @@ These are the commands CI runs ([.github/workflows/ci.yml](.github/workflows/ci.
 
 ### H2. What was observed on 2026-11-18
 
+The 1660 figure below is the last full-run result. On 2026-12-09, `python -m pytest --collect-only -q` at `8fbc71a` collects 1863 tests; the full run was not repeated at that commit.
+
 | Command | Observed |
 |---|---|
 | `python -m pytest -q` | 1660 passed, 0 failed, 0 skipped, 51 warnings, about 9 minutes |

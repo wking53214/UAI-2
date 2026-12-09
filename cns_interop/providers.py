@@ -1,7 +1,7 @@
 """providers: real model providers behind the provider-neutral adapter contract (adapter.py), on the standard library.
 
-Six clients, so nothing in UAI-1 depends on any one vendor: Anthropic (Messages API), Google (Gemini generateContent), OpenAI
-(ChatGPT models, Chat Completions), Copilot, Groq (the OpenAI Chat Completions wire format) and Cloudflare Workers AI. This is
+Seven clients, so nothing in UAI-1 depends on any one vendor: Anthropic (Messages API), Google (Gemini generateContent), OpenAI
+(ChatGPT models, Chat Completions), Copilot, Groq and OpenRouter (both the OpenAI Chat Completions wire format) and Cloudflare Workers AI. This is
 the only module in the repository that talks to a model provider. "Copilot" has no single public completion API; the client speaks the OpenAI
 Chat Completions wire format to the two routes Microsoft documents for it, GitHub Models and Azure OpenAI, and is labeled with the
 route it used. Microsoft 365 Copilot is not covered: no equivalent public endpoint is known. Each is
