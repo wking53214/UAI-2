@@ -4,6 +4,11 @@ The wire format has its own version (`uai/1`) and does not change with the packa
 
 ## 0.1.0 (not yet tagged)
 
+Added
+- `interop/soak.py --dsn`: the soak can run against a database it does not own, crashing and restarting it with the
+  operator's commands and injecting network faults; `--mid-commit` and `--state-dir` are refused with it.
+  `interop/soak_netns.py` runs it with PostgreSQL on its own network stack on one machine, with cable cuts and blackholes.
+
 Changed
 - UAI-2 Annex B item 2 (one category for refusals and malformed answers) now has a revisit trigger: the first outside
   implementation report or 2027-03-01, whichever comes first. Text only; revision 1 is unchanged.
