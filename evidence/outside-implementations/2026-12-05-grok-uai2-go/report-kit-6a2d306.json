@@ -1,0 +1,510 @@
+{
+ "adapter": "/tmp/claude-0/s/194709913260/scratchpad/grok-go/adapter",
+ "kit": "uai2-kit",
+ "kit_problems": [],
+ "manifest_sha256": "f88af773eb05989b93b83611c69ac6ccb6df8114d4286ebe47c3e503a290dcde",
+ "ok": false,
+ "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
+ "python": "3.13.18",
+ "suites": {
+  "uai2": {
+   "exit_status": 1,
+   "summary": {
+    "cases": 99,
+    "failed": {
+     "reference": 0,
+     "specification": 18
+    },
+    "failures": [
+     {
+      "basis": "specification",
+      "case": "anthropic-answer-that-is-not-utf-8-is-invalid_response",
+      "got": {
+       "record": {
+        "finish_reason": "end_turn",
+        "model_reported": "stand-in-model",
+        "request_sha256": "6f8418d8896619d7ee8839120d7037a8729156e5c643c557f8cdfea25617c9c5",
+        "response_sha256": "510ad31a9a0aec696640197c456ee679382cb271b379eca2a8ece4a1f0e16a7a"
+       },
+       "response": {
+        "completion_status": "complete",
+        "content": "he\ufffdlo",
+        "model": "stand-in-model",
+        "provider": "anthropic",
+        "request_id": "msg_stand_in_1",
+        "usage": {
+         "input_tokens": 7,
+         "output_tokens": 2
+        }
+       }
+      },
+      "problems": [
+       "expected failure 'invalid_response', got ['record', 'response']"
+      ],
+      "spec": "3.3, 4.2"
+     },
+     {
+      "basis": "specification",
+      "case": "gemini-answer-that-is-not-utf-8-is-invalid_response",
+      "got": {
+       "record": {
+        "finish_reason": "STOP",
+        "model_reported": "stand-in-model",
+        "request_sha256": "98f5eae7b9879c07e01b2ebd3ed35e70c0a660cdd04094fec2a62be70b33e770",
+        "response_sha256": "f49531c7c68204ca5470840680adaeecc04136ebf78b5e484736f57494ac4221"
+       },
+       "response": {
+        "completion_status": "complete",
+        "content": "he\ufffdlo",
+        "model": "stand-in-model",
+        "provider": "google",
+        "request_id": "gemini-stand-in-1",
+        "usage": {
+         "input_tokens": 7,
+         "output_tokens": 2
+        }
+       }
+      },
+      "problems": [
+       "expected failure 'invalid_response', got ['record', 'response']"
+      ],
+      "spec": "3.3, 4.2"
+     },
+     {
+      "basis": "specification",
+      "case": "openai-answer-that-is-not-utf-8-is-invalid_response",
+      "got": {
+       "record": {
+        "finish_reason": "stop",
+        "model_reported": "stand-in-model",
+        "request_sha256": "6f8418d8896619d7ee8839120d7037a8729156e5c643c557f8cdfea25617c9c5",
+        "response_sha256": "1b6ba09f9a9cdfd6989809988b8e7c7c0464a93a46879fbb2cfb3b8532b725d3"
+       },
+       "response": {
+        "completion_status": "complete",
+        "content": "he\ufffdlo",
+        "model": "stand-in-model",
+        "provider": "openai",
+        "request_id": "chatcmpl-stand-in-1",
+        "usage": {
+         "input_tokens": 7,
+         "output_tokens": 2
+        }
+       }
+      },
+      "problems": [
+       "expected failure 'invalid_response', got ['record', 'response']"
+      ],
+      "spec": "3.3, 4.2"
+     },
+     {
+      "basis": "specification",
+      "case": "cloudflare-answer-that-is-not-utf-8-is-invalid_response",
+      "got": {
+       "record": {
+        "finish_reason": "stop",
+        "model_reported": "stand-in-model",
+        "request_sha256": "50ad12ae28f48ff19e607e656d951eeda076bac3c3ae01870e18280ce16a6ca2",
+        "response_sha256": "2dcbb739c0e6eb1b736d505c48a7c5d46ed318b0ed10793e486a4de1f69ffc5a"
+       },
+       "response": {
+        "completion_status": "complete",
+        "content": "he\ufffdlo",
+        "model": "stand-in-model",
+        "provider": "cloudflare-workers-ai",
+        "request_id": "chatcmpl-stand-in-1",
+        "usage": {
+         "input_tokens": 7,
+         "output_tokens": 2
+        }
+       }
+      },
+      "problems": [
+       "expected failure 'invalid_response', got ['record', 'response']"
+      ],
+      "spec": "3.3, 4.2"
+     },
+     {
+      "basis": "specification",
+      "case": "anthropic-answer-that-repeats-a-key-is-invalid_response",
+      "got": {
+       "record": {
+        "finish_reason": "end_turn",
+        "model_reported": "stand-in-model",
+        "request_sha256": "6f8418d8896619d7ee8839120d7037a8729156e5c643c557f8cdfea25617c9c5",
+        "response_sha256": "fcf88252c6b6164a022d4c48b2b80be671ab66abef9f92d722be6900dd5b2c28"
+       },
+       "response": {
+        "completion_status": "complete",
+        "content": "hello",
+        "model": "stand-in-model",
+        "provider": "anthropic",
+        "request_id": "msg_stand_in_1",
+        "usage": {
+         "input_tokens": 7,
+         "output_tokens": 2
+        }
+       }
+      },
+      "problems": [
+       "expected failure 'invalid_response', got ['record', 'response']"
+      ],
+      "spec": "3.3, 4.2"
+     },
+     {
+      "basis": "specification",
+      "case": "gemini-answer-that-repeats-a-key-is-invalid_response",
+      "got": {
+       "record": {
+        "finish_reason": "STOP",
+        "model_reported": "stand-in-model",
+        "request_sha256": "98f5eae7b9879c07e01b2ebd3ed35e70c0a660cdd04094fec2a62be70b33e770",
+        "response_sha256": "78d26667f998cc9969e6e5ba8571aabf95ac0fb358ae37c66f8ca39064a05499"
+       },
+       "response": {
+        "completion_status": "complete",
+        "content": "hello",
+        "model": "stand-in-model",
+        "provider": "google",
+        "request_id": "gemini-stand-in-1",
+        "usage": {
+         "input_tokens": 7,
+         "output_tokens": 2
+        }
+       }
+      },
+      "problems": [
+       "expected failure 'invalid_response', got ['record', 'response']"
+      ],
+      "spec": "3.3, 4.2"
+     },
+     {
+      "basis": "specification",
+      "case": "openai-answer-that-repeats-a-key-is-invalid_response",
+      "got": {
+       "record": {
+        "finish_reason": "stop",
+        "model_reported": "stand-in-model",
+        "request_sha256": "6f8418d8896619d7ee8839120d7037a8729156e5c643c557f8cdfea25617c9c5",
+        "response_sha256": "20dd04c5355629753ef780e2779caf102f3b19c6cec164a3f3934815d35a8013"
+       },
+       "response": {
+        "completion_status": "complete",
+        "content": "hello",
+        "model": "stand-in-model",
+        "provider": "openai",
+        "request_id": "chatcmpl-stand-in-1",
+        "usage": {
+         "input_tokens": 7,
+         "output_tokens": 2
+        }
+       }
+      },
+      "problems": [
+       "expected failure 'invalid_response', got ['record', 'response']"
+      ],
+      "spec": "3.3, 4.2"
+     },
+     {
+      "basis": "specification",
+      "case": "cloudflare-answer-that-repeats-a-key-is-invalid_response",
+      "got": {
+       "record": {
+        "finish_reason": "stop",
+        "model_reported": "stand-in-model",
+        "request_sha256": "50ad12ae28f48ff19e607e656d951eeda076bac3c3ae01870e18280ce16a6ca2",
+        "response_sha256": "1231f0cd0fedcafa08e1a9ae0bcc895f2bd88ae84c536f72129a38fef2b03e43"
+       },
+       "response": {
+        "completion_status": "complete",
+        "content": "hello",
+        "model": "stand-in-model",
+        "provider": "cloudflare-workers-ai",
+        "request_id": "chatcmpl-stand-in-1",
+        "usage": {
+         "input_tokens": 7,
+         "output_tokens": 2
+        }
+       }
+      },
+      "problems": [
+       "expected failure 'invalid_response', got ['record', 'response']"
+      ],
+      "spec": "3.3, 4.2"
+     },
+     {
+      "basis": "specification",
+      "case": "anthropic-lone-surrogate-in-the-text-is-invalid_response",
+      "got": {
+       "record": {
+        "finish_reason": "end_turn",
+        "model_reported": "stand-in-model",
+        "request_sha256": "6f8418d8896619d7ee8839120d7037a8729156e5c643c557f8cdfea25617c9c5",
+        "response_sha256": "0563d19bb5875b4bff546445f6a131fb7ac720e01832b3a7a5d891ac3a2f7077"
+       },
+       "response": {
+        "completion_status": "complete",
+        "content": "hel\ufffdlo",
+        "model": "stand-in-model",
+        "provider": "anthropic",
+        "request_id": "msg_stand_in_1",
+        "usage": {
+         "input_tokens": 7,
+         "output_tokens": 2
+        }
+       }
+      },
+      "problems": [
+       "expected failure 'invalid_response', got ['record', 'response']"
+      ],
+      "spec": "3.3, 4.2"
+     },
+     {
+      "basis": "specification",
+      "case": "gemini-lone-surrogate-in-the-text-is-invalid_response",
+      "got": {
+       "record": {
+        "finish_reason": "STOP",
+        "model_reported": "stand-in-model",
+        "request_sha256": "98f5eae7b9879c07e01b2ebd3ed35e70c0a660cdd04094fec2a62be70b33e770",
+        "response_sha256": "dfb6eac5dc0e8c8486d15f0f9281aefaa416e445c127804b47e85449d4c41740"
+       },
+       "response": {
+        "completion_status": "complete",
+        "content": "hel\ufffdlo",
+        "model": "stand-in-model",
+        "provider": "google",
+        "request_id": "gemini-stand-in-1",
+        "usage": {
+         "input_tokens": 7,
+         "output_tokens": 2
+        }
+       }
+      },
+      "problems": [
+       "expected failure 'invalid_response', got ['record', 'response']"
+      ],
+      "spec": "3.3, 4.2"
+     },
+     {
+      "basis": "specification",
+      "case": "openai-lone-surrogate-in-the-text-is-invalid_response",
+      "got": {
+       "record": {
+        "finish_reason": "stop",
+        "model_reported": "stand-in-model",
+        "request_sha256": "6f8418d8896619d7ee8839120d7037a8729156e5c643c557f8cdfea25617c9c5",
+        "response_sha256": "c387de05d65a91ebfcf6f36dd4c52e506bff3902f41cd03e153b23b8ae1c551d"
+       },
+       "response": {
+        "completion_status": "complete",
+        "content": "\ufffdhello",
+        "model": "stand-in-model",
+        "provider": "openai",
+        "request_id": "chatcmpl-stand-in-1",
+        "usage": {
+         "input_tokens": 7,
+         "output_tokens": 2
+        }
+       }
+      },
+      "problems": [
+       "expected failure 'invalid_response', got ['record', 'response']"
+      ],
+      "spec": "3.3, 4.2"
+     },
+     {
+      "basis": "specification",
+      "case": "cloudflare-lone-surrogate-in-the-text-is-invalid_response",
+      "got": {
+       "record": {
+        "finish_reason": "stop",
+        "model_reported": "stand-in-model",
+        "request_sha256": "50ad12ae28f48ff19e607e656d951eeda076bac3c3ae01870e18280ce16a6ca2",
+        "response_sha256": "a71a34f2fa8ec5d0d9d1544d434c91b6b423ffa674cbedd632c9d1239335d070"
+       },
+       "response": {
+        "completion_status": "complete",
+        "content": "hello\ufffd",
+        "model": "stand-in-model",
+        "provider": "cloudflare-workers-ai",
+        "request_id": "chatcmpl-stand-in-1",
+        "usage": {
+         "input_tokens": 7,
+         "output_tokens": 2
+        }
+       }
+      },
+      "problems": [
+       "expected failure 'invalid_response', got ['record', 'response']"
+      ],
+      "spec": "3.3, 4.2"
+     },
+     {
+      "basis": "specification",
+      "case": "groq-lone-surrogate-in-a-field-other-than-the-text-is-invalid_response",
+      "got": {
+       "record": {
+        "finish_reason": "stop",
+        "model_reported": "stand-in-\ufffdmodel",
+        "request_sha256": "6f8418d8896619d7ee8839120d7037a8729156e5c643c557f8cdfea25617c9c5",
+        "response_sha256": "9578f652e03e73abfad3e643e29a62969eab90f27016cac1fede7c0265cf1fbb"
+       },
+       "response": {
+        "completion_status": "complete",
+        "content": "hello",
+        "model": "stand-in-model",
+        "provider": "groq",
+        "request_id": "chatcmpl-stand-in-1",
+        "usage": {
+         "input_tokens": 7,
+         "output_tokens": 2
+        }
+       }
+      },
+      "problems": [
+       "expected failure 'invalid_response', got ['record', 'response']"
+      ],
+      "spec": "3.3, 4.2"
+     },
+     {
+      "basis": "specification",
+      "case": "anthropic-error-field-beside-an-answer-is-invalid_response",
+      "got": {
+       "record": {
+        "finish_reason": "end_turn",
+        "model_reported": "stand-in-model",
+        "request_sha256": "6f8418d8896619d7ee8839120d7037a8729156e5c643c557f8cdfea25617c9c5",
+        "response_sha256": "e321ebcede0bdb775dc6190d81515dbbacba21437dc4f89215b8a0524d2ce7a6"
+       },
+       "response": {
+        "completion_status": "complete",
+        "content": "hello",
+        "model": "stand-in-model",
+        "provider": "anthropic",
+        "request_id": "msg_stand_in_1",
+        "usage": {
+         "input_tokens": 7,
+         "output_tokens": 2
+        }
+       }
+      },
+      "problems": [
+       "expected failure 'invalid_response', got ['record', 'response']"
+      ],
+      "spec": "3.3, 4.2"
+     },
+     {
+      "basis": "specification",
+      "case": "gemini-error-field-beside-an-answer-is-invalid_response",
+      "got": {
+       "record": {
+        "finish_reason": "STOP",
+        "model_reported": "stand-in-model",
+        "request_sha256": "98f5eae7b9879c07e01b2ebd3ed35e70c0a660cdd04094fec2a62be70b33e770",
+        "response_sha256": "74049f869a0238d8235c7dbe8b0ee05ca392c387e06b4a65cf406e0a2f100baf"
+       },
+       "response": {
+        "completion_status": "complete",
+        "content": "hello",
+        "model": "stand-in-model",
+        "provider": "google",
+        "request_id": "gemini-stand-in-1",
+        "usage": {
+         "input_tokens": 7,
+         "output_tokens": 2
+        }
+       }
+      },
+      "problems": [
+       "expected failure 'invalid_response', got ['record', 'response']"
+      ],
+      "spec": "3.3, 4.2"
+     },
+     {
+      "basis": "specification",
+      "case": "openai-error-field-beside-an-answer-is-invalid_response",
+      "got": {
+       "record": {
+        "finish_reason": "stop",
+        "model_reported": "stand-in-model",
+        "request_sha256": "6f8418d8896619d7ee8839120d7037a8729156e5c643c557f8cdfea25617c9c5",
+        "response_sha256": "28de81b15c86cedcd2f6115b3fc3c8664cc10557c1573057efca057ad686d5e4"
+       },
+       "response": {
+        "completion_status": "complete",
+        "content": "hello",
+        "model": "stand-in-model",
+        "provider": "openai",
+        "request_id": "chatcmpl-stand-in-1",
+        "usage": {
+         "input_tokens": 7,
+         "output_tokens": 2
+        }
+       }
+      },
+      "problems": [
+       "expected failure 'invalid_response', got ['record', 'response']"
+      ],
+      "spec": "3.3, 4.2"
+     },
+     {
+      "basis": "specification",
+      "case": "groq-refusal-field",
+      "got": {
+       "record": {
+        "finish_reason": "stop",
+        "model_reported": "stand-in-model",
+        "request_sha256": "6f8418d8896619d7ee8839120d7037a8729156e5c643c557f8cdfea25617c9c5",
+        "response_sha256": "c6c69cf77905b3f8a84240284c07c8242b6c78a54c98bbc5f08e2894d9149357"
+       },
+       "response": {
+        "completion_status": "complete",
+        "content": "x",
+        "model": "stand-in-model",
+        "provider": "groq",
+        "request_id": "chatcmpl-stand-in-1",
+        "usage": {
+         "input_tokens": 7,
+         "output_tokens": 2
+        }
+       }
+      },
+      "problems": [
+       "expected failure 'invalid_response', got ['record', 'response']"
+      ],
+      "spec": "3.3, 4.2"
+     },
+     {
+      "basis": "specification",
+      "case": "plain-http-to-another-host-is-refused-before-sending",
+      "got": {
+       "failure": {
+        "category": "connection_error",
+        "reason": "address must use https or loopback"
+       }
+      },
+      "problems": [
+       "expected a caller error, got ['failure']"
+      ],
+      "spec": "8.1"
+     }
+    ],
+    "not_applicable": [],
+    "passed": {
+     "reference": 1,
+     "specification": 80
+    },
+    "routes_offered": [
+     "anthropic",
+     "gemini",
+     "openai",
+     "copilot-azure",
+     "groq",
+     "cloudflare"
+    ],
+    "suite": "uai-2/conformance/1"
+   }
+  }
+ }
+}

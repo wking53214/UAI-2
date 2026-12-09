@@ -1,0 +1,143 @@
+**Findings (ordered most severe first)**
+
+**1.**  
+Section number and heading: 3.3 What is accepted  
+Exact sentence(s): "Blocks the provider marks as reasoning (for example Anthropic's `thinking` and `redacted_thinking`) MUST be skipped, not read as the answer;"  
+Reading A: Any block the provider marks as reasoning is skipped; only remaining non-reasoning text parts are examined, and if exactly one text part remains the answer is accepted.  
+Reading B: The presence of any reasoning-marked block causes the whole answer to fail the “single text part” test.  
+Concrete input/situation: Provider returns one candidate containing a reasoning block followed by one text block that is the actual answer. A returns the text with `complete`/`max_tokens`; B fails with `invalid_response`.  
+Already listed in Annex B? no  
+Severity: high  
+
+**2.**  
+Section number and heading: 3.3 What is accepted / 3.4 Status mapping  
+Exact sentence(s): “that ended normally, or was cut off at the output limit. Any other ending the provider reports (a content filter, a refusal, an error) MUST fail.” together with “A route added later MUST say which of its finish values map to `complete` and `max_tokens`; every other value maps to `unknown` if the answer is accepted at all.”  
+Reading A: Only the three listed finish values (and their exact equivalents) may produce an accepted response; any other reported ending forces `invalid_response`.  
+Reading B: An unlisted finish value may still be accepted and mapped to `unknown`.  
+Concrete input/situation: Provider returns a single text answer whose finish value is `"content_filter"` (or any value outside the 3.4 table). A fails with `invalid_response`; B returns the text with status `unknown`.  
+Already listed in Annex B? no (Annex B item 2 notes the shared category after the fact, but does not resolve the acceptance rule)  
+Severity: high  
+
+**3.**  
+Section number and heading: 2.4 Completion status / 3.3 What is accepted  
+Exact sentence(s): “An implementation MUST NOT report `complete` unless the provider itself reported a normal ending. Not knowing is `unknown`, never `complete`.” and “that ended normally, or was cut off at the output limit.”  
+Reading A: “ended normally” means only the exact values listed in the 3.4 table for the route.  
+Reading B: Any finish value the provider treats as a successful termination counts as “ended normally”.  
+Concrete input/situation: A new route reports finish value `"done"`. A maps it to `unknown` (or fails); B maps it to `complete`.  
+Already listed in Annex B? no  
+Severity: high  
+
+**4.**  
+Section number and heading: 4.2 Execution failures  
+Exact sentence(s): “`provider_error` | the provider reported an unsuccessful run in its own envelope, or the implementation failed in a way it cannot place”  
+Reading A: Any provider envelope that contains an error field or non-success status is `provider_error`.  
+Reading B: Only envelopes that do not already fit another category (e.g. HTTP status, malformed JSON) become `provider_error`.  
+Concrete input/situation: Provider returns HTTP 200 whose JSON body contains `"error": {"type": "invalid_request"}`. A reports `provider_error`; B reports `invalid_response`.  
+Already listed in Annex B? no  
+Severity: high  
+
+**5.**  
+Section number and heading: 2.1 ModelRequest  
+Exact sentence(s): “`max_output_tokens` | integer | MUST be greater than zero. A boolean MUST NOT be accepted as an integer”  
+Reading A: The type check is performed after any language-level coercion; only values that remain strictly integer > 0 are accepted.  
+Reading B: Any value that the host language can treat as an integer (including true/false in some languages) is accepted provided the numeric value is > 0.  
+Concrete input/situation: Caller passes `max_output_tokens = true` (or 1.0 that coerces). A refuses as caller error; B accepts it.  
+Already listed in Annex B? no  
+Severity: high  
+
+**6.**  
+Section number and heading: 8. Transport and key handling (item 3)  
+Exact sentence(s): “One deadline MUST cover the whole exchange: connecting, sending, waiting and reading together. \ldots Past the deadline the call fails with `timeout` and nothing read is used.”  
+Reading A: Any data already buffered when the deadline fires is discarded; the failure is pure `timeout`.  
+Reading B: If a complete response has already been read when the deadline is noticed, the response may still be returned.  
+Concrete input/situation: Response body arrives in the last few milliseconds before the deadline; the implementation notices the deadline only after the body is fully in memory. A returns `timeout`; B returns a successful `ModelResponse`.  
+Already listed in Annex B? no  
+Severity: high  
+
+**7.**  
+Section number and heading: 5. Provider identity  
+Exact sentence(s): “An implementation MUST fail with `identity_mismatch` if the result it built carries labels that differ from its configuration.”  
+Reading A: The check is performed on the final `ModelResponse` object after all mapping.  
+Reading B: The check is performed only against the labels the implementation itself wrote; provider-reported labels that differ are ignored.  
+Concrete input/situation: Configuration is provider=`anthropic`, model=`claude-3-5-sonnet`; the provider’s response body reports a different model string that the implementation copies into the response. A fails with `identity_mismatch`; B succeeds.  
+Already listed in Annex B? yes, item 1  
+Severity: high  
+
+**8.**  
+Section number and heading: 3.5 Routes that do not report an ending  
+Exact sentence(s): “On such a route an implementation MUST report `unknown`, never `complete`”  
+Reading A: The route is statically marked; every answer from it receives `unknown`.  
+Reading B: The decision is made per response; if a particular response happens to contain a finish value it is used.  
+Concrete input/situation: A route previously known never to report an ending begins to emit `stop` on newer models. A still forces `unknown`; B uses `complete`.  
+Already listed in Annex B? yes, item 3 (partially)  
+Severity: medium  
+
+**9.**  
+Section number and heading: 7. The record of each call  
+Exact sentence(s): “`call` | text | `ok` if a usable answer came back; otherwise why not; `not-made` before the call” and “`outcome` | text | `pending`, then once only `accepted` or `rejected`”  
+Reading A: `call` and `outcome` are independent; a record may show `call=ok` while `outcome=rejected`.  
+Reading B: `call=ok` implies `outcome=accepted`.  
+Concrete input/situation: Implementation records a successful HTTP exchange that is later rejected by the identity check. A writes `call=ok, outcome=rejected`; B writes `call=identity_mismatch, outcome=rejected` (or refuses to write `ok`).  
+Already listed in Annex B? no  
+Severity: medium  
+
+**10.**  
+Section number and heading: 2.3 ModelResponse  
+Exact sentence(s): “`usage` | TokenUsage or absent | absent when the provider did not report both counts as non-negative integers”  
+Reading A: Absence is required whenever either count is missing or negative.  
+Reading B: An implementation MAY supply usage with only the fields it received, treating missing ones as zero.  
+Concrete input/situation: Provider reports only `prompt_tokens: 10` and omits the completion count. A omits the entire `usage` field; B returns `usage` with `input_tokens=10, output_tokens=0`.  
+Already listed in Annex B? no  
+Severity: medium  
+
+**11.**  
+Section number and heading: 8. Transport and key handling (item 5)  
+Exact sentence(s): “A key that contains whitespace, a control character or a format character (Unicode categories `Cc` and `Cf`) MUST be refused before any request is built.”  
+Reading A: The check is performed on the exact string the caller supplied.  
+Reading B: The check is performed after the implementation has trimmed or normalised the key.  
+Concrete input/situation: Caller supplies a key that begins with a single space. A refuses it; B trims and proceeds.  
+Already listed in Annex B? no  
+Severity: medium  
+
+**12.**  
+Section number and heading: 4.2 Execution failures  
+Exact sentence(s): “`category`: one word from the table below, at most 80 characters;”  
+Reading A: “one word” means a single token with no spaces or punctuation.  
+Reading B: “one word” is only a stylistic description; any string ≤ 80 characters that appears in the table is allowed.  
+Concrete input/situation: An implementation invents the category `rate_limit_exceeded`. A is non-conforming; B claims conformance because the string is ≤ 80 characters.  
+Already listed in Annex B? no  
+Severity: medium  
+
+**13.**  
+Section number and heading: 2.1 ModelRequest  
+Exact sentence(s): “names MUST be non-empty after whitespace is removed; a number MUST be finite (no NaN, no infinity).”  
+Reading A: The finiteness check applies only to values whose JSON/type is number.  
+Reading B: Any value that can be interpreted as a number (including numeric strings) must be finite.  
+Concrete input/situation: `generation_settings = {"temp": "1e400"}`. A accepts the string; B refuses it.  
+Already listed in Annex B? no  
+Severity: medium  
+
+**14.**  
+Section number and heading: 7. The record of each call  
+Exact sentence(s): “`latency_ms` | integer | time spent on the call, in milliseconds”  
+Reading A: Measured from the moment the exchange begins until the response is fully parsed.  
+Reading B: Measured only until the last byte is read from the socket.  
+Concrete input/situation: Parsing of a large JSON body takes 40 ms after the last byte arrives. The two implementations record different `latency_ms` values for an otherwise identical call.  
+Already listed in Annex B? no  
+Severity: low  
+
+**15.**  
+Section number and heading: 0. Conventions  
+Exact sentence(s): “The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as in RFC 2119 and RFC 8174, and only when in capitals.”  
+Reading A: Lower-case “must”/“may” have ordinary English force and create no requirement.  
+Reading B: The RFC definitions still apply to any occurrence of the words, capitalisation notwithstanding.  
+Concrete input/situation: Any sentence that uses the lower-case form (there are several). Implementations differ on whether the sentence is normative.  
+Already listed in Annex B? no  
+Severity: low  
+
+**Categories with no findings**  
+- Two sentences that directly contradict each other: none found that are mutually exclusive under every reasonable reading.  
+- A MUST/MAY that is purely internal and can never be observed from outside: the only candidate is the order of checks in 3.1, which the text itself declares outcome-equivalent.
+
+**Summary line**  
+15 findings, 13 of which are not listed in Annex B.

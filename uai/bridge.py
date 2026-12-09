@@ -80,27 +80,21 @@ class PortableTextProvider:
             )
         except Exception as exc:
             category = getattr(exc, "category", getattr(exc, "code", "provider_error"))
-            reason = getattr(exc, "reason", "provider completion failed")
+            reason = getattr(exc, "reason", None)
             if not isinstance(category, str) or not category:
                 category = "provider_error"
             if not isinstance(reason, str) or not reason:
-                reason = "provider completion failed"
+                # Annex B item 6: an error with no reason of its own keeps its kind (the class name, never its
+                # message, which could hold anything), as in the Node implementation.
+                reason = f"unexpected {type(exc).__name__} while reading the answer"
             raise ProviderExecutionError(category[:80], reason[:200]) from None
 
-        # Temporary compatibility path for existing text-only callables.
-        # New provider adapters must return ProviderResult.
-        if isinstance(result, str):
-            result = ProviderResult(
-                content=result,
-                provider=self._provider,
-                model=self._model,
-                completion_status=CompletionStatus.COMPLETE,
-            )
-
+        # Bare text is refused (UAI-2 section 2.4, Annex B item 5): it would have to be labelled complete without any
+        # report from the provider. A provider function returns a ProviderResult that says how the answer ended.
         if not isinstance(result, ProviderResult):
             raise ProviderExecutionError(
                 "invalid_response",
-                "provider returned neither text nor ProviderResult",
+                "provider did not return a ProviderResult",
             )
 
         if result.provider != self._provider or result.model != self._model:

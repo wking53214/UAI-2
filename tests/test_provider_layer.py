@@ -28,7 +28,8 @@ from cns_interop.providers import (ProvenanceLog, anthropic_complete, cloudflare
                                    gemini_complete, groq_complete, openai_complete, openrouter_complete)
 
 KEY = "sk-test-SECRET-0123456789abcdef"
-ALL = ["anthropic", "gemini", "openai", "copilot", "copilot-azure", "groq", "cloudflare", "openrouter"]
+ALL = ["anthropic", "gemini", "openai", "copilot", "copilot-azure", "groq", "cloudflare", "openrouter"]   # the routes `uai.connect` offers
+ALL_ROUTES = ALL                             # the clients in this layer
 NEW = ["groq", "cloudflare", "openrouter"]
 LABEL = {"anthropic": "anthropic", "gemini": "google", "openai": "openai", "copilot": "copilot-github-models",
          "copilot-azure": "copilot-azure-openai", "groq": "groq", "cloudflare": "cloudflare-workers-ai", "openrouter": "openrouter"}
@@ -134,7 +135,7 @@ def test_an_honest_answer_becomes_a_verified_decision_and_the_call_is_recorded(p
         assert len(rec.request_sha256) == 64 and len(rec.response_sha256) == 64
         assert (rec.input_tokens, rec.output_tokens) == (7, 3)
         assert rec.finish_reason == ("stop" if provider != "cloudflare" else "")     # Workers AI never says why it stopped
-        assert rec.request_id == ("c1" if provider != "cloudflare" else "ray-123")
+        assert rec.request_id == ("c1" if provider != "cloudflare" else "")
         low = exchange(make(provider, stub.url, log), log, income=100_000)
         assert low.verdict == "retry" and not low.allowed                      # the policy re-checked; the model's pass did not stand
     finally:
@@ -170,7 +171,7 @@ FAILURES = {
 }
 
 
-@pytest.mark.parametrize("provider", ALL)
+@pytest.mark.parametrize("provider", ALL_ROUTES)
 @pytest.mark.parametrize("mode", sorted(FAILURES))
 def test_every_failure_is_a_refusal_with_a_category_a_status_and_no_key(provider, mode):
     status, data, category = FAILURES[mode]
@@ -194,7 +195,7 @@ SHAPES = {
              "cut off": {"choices": [{"finish_reason": "length", "message": {"role": "assistant", "content": '{"verdict":"pass"'}}]}},
     "cloudflare": {"unsuccessful": {"success": False, "errors": [{"message": "no"}], "result": None},
                    "success is not true": {"success": "true", "result": {"response": "x"}},
-                   "no result": {"success": True}, "no text": {"success": True, "result": {"response": ""}},
+                   "no result": {"success": True}, "no text": {"success": True, "result": {"usage": {}}},
                    "text is not text": {"success": True, "result": {"response": ["x"]}}},
 }
 
@@ -241,7 +242,7 @@ def test_whatever_a_model_adds_beyond_the_contract_ends_as_a_signed_failure(prov
 
 
 # ------------------------------------------------------------------------------------------------- for every provider
-@pytest.mark.parametrize("provider", ALL)
+@pytest.mark.parametrize("provider", ALL_ROUTES)
 def test_the_request_digest_is_the_digest_of_the_bytes_that_were_sent(provider):
     stub, log = serving(provider, plain), ProvenanceLog()
     try:
@@ -251,7 +252,7 @@ def test_the_request_digest_is_the_digest_of_the_bytes_that_were_sent(provider):
         stub.close()
 
 
-@pytest.mark.parametrize("provider", ALL)
+@pytest.mark.parametrize("provider", ALL_ROUTES)
 def test_the_response_digest_is_the_digest_of_the_bytes_that_came_back(provider):
     data = json.dumps(envelope(provider, "ok")).encode()
     stub, log = answering(200, data), ProvenanceLog()
@@ -262,7 +263,7 @@ def test_the_response_digest_is_the_digest_of_the_bytes_that_came_back(provider)
         stub.close()
 
 
-@pytest.mark.parametrize("provider", ALL)
+@pytest.mark.parametrize("provider", ALL_ROUTES)
 @pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
 def test_no_redirect_is_followed_so_the_key_reaches_no_second_host(provider, status):
     other = Raw(lambda p, h, raw: (200, J, json.dumps(envelope(provider, "ok")).encode()))
@@ -276,7 +277,7 @@ def test_no_redirect_is_followed_so_the_key_reaches_no_second_host(provider, sta
         other.close()
 
 
-@pytest.mark.parametrize("provider", ALL)
+@pytest.mark.parametrize("provider", ALL_ROUTES)
 def test_the_key_is_in_one_header_and_in_no_url_body_record_or_error(provider):
     stub, log = serving(provider, plain), ProvenanceLog()
     try:
@@ -291,7 +292,7 @@ def test_the_key_is_in_one_header_and_in_no_url_body_record_or_error(provider):
         stub.close()
 
 
-@pytest.mark.parametrize("provider", ALL)
+@pytest.mark.parametrize("provider", ALL_ROUTES)
 @pytest.mark.parametrize("url", ["http://example.com", "http://10.0.0.5:8080", "ftp://example.com", "example.com", ""])
 def test_a_key_is_never_sent_over_plain_http_to_another_machine(provider, url):
     if provider == "copilot" and url == "":
@@ -301,13 +302,13 @@ def test_a_key_is_never_sent_over_plain_http_to_another_machine(provider, url):
     assert KEY not in str(e.value)
 
 
-@pytest.mark.parametrize("provider", ALL)
+@pytest.mark.parametrize("provider", ALL_ROUTES)
 def test_https_and_this_machine_are_accepted(provider):
     for url in ("https://example.com", "http://127.0.0.1:9", "http://localhost:9", "http://[::1]:9"):
         assert callable(make(provider, url, ProvenanceLog()))
 
 
-@pytest.mark.parametrize("provider", ALL)
+@pytest.mark.parametrize("provider", ALL_ROUTES)
 def test_a_host_that_cannot_be_reached_and_one_that_is_too_slow_are_refusals_with_their_own_categories(provider):
     log = ProvenanceLog()
     with pytest.raises(Refused) as e:
@@ -337,7 +338,102 @@ def cut_off(provider):
     return json.dumps(out).encode()
 
 
-REPORTS_FINISH = [p for p in ALL if p != "cloudflare"]
+REPORTS_FINISH = [p for p in ALL_ROUTES if p != "cloudflare"]
+
+
+def no_ending(provider, how):
+    out = envelope(provider, '{"verdict":"pass"}')
+    where, key = ((out, "stop_reason") if provider == "anthropic" else (out["candidates"][0], "finishReason")
+                  if provider == "gemini" else (out["choices"][0], "finish_reason"))
+    if how == "missing":
+        where.pop(key, None)
+    else:
+        where[key] = None
+    return json.dumps(out).encode()
+
+
+@pytest.mark.parametrize("how", ["missing", "null"])
+@pytest.mark.parametrize("provider", REPORTS_FINISH)
+def test_an_answer_that_reports_no_ending_is_refused_on_the_decision_path_and_returned_as_text_only_when_asked(provider, how):
+    """Grok review D1 (2026-12-04): UAI-2 section 3.4 makes such an answer `unknown` for a text caller; a decision still
+    refuses it, as it refuses a cut-off one."""
+    stub = answering(200, no_ending(provider, how))
+    try:
+        with pytest.raises(Refused, match="did not (end|finish) normally"):
+            make(provider, stub.url, ProvenanceLog())("hi")                      # the default, and the only mode a decision uses
+        log = ProvenanceLog()
+        assert make(provider, stub.url, log, truncated_ok=True)("hi") == '{"verdict":"pass"}'
+        assert log.records[0].finish_reason == ""                                # no ending reads as no ending, never "None"
+    finally:
+        stub.close()
+
+
+@pytest.mark.parametrize("provider", ALL_ROUTES)
+def test_an_answer_that_repeats_a_key_is_refused_on_both_paths(provider):
+    """Hostile-input review D5 (2026-12-04), UAI-2 Annex B item 12: a repeated key would let the parser choose the
+    answer, so it is refused whether the caller wants a decision or text. The first top-level key is given twice, null
+    first, so a last-wins parser would have read the normal answer."""
+    out = envelope(provider, '{"verdict":"pass"}')
+    first = next(iter(out))
+    stub = answering(200, ("{" + json.dumps(first) + ": null, " + json.dumps(out)[1:]).encode())
+    try:
+        for truncated_ok in (False, True):
+            with pytest.raises(Refused, match="repeats a key"):
+                make(provider, stub.url, ProvenanceLog(), truncated_ok=truncated_ok)("hi")
+    finally:
+        stub.close()
+
+
+@pytest.mark.parametrize("provider", ALL_ROUTES)
+def test_an_answer_that_holds_a_lone_surrogate_is_refused_on_both_paths(provider):
+    """Hostile-input review D6 (2026-12-04), UAI-2 Annex B item 13: a lone surrogate is not text, so an answer that
+    holds one is refused whether the caller wants a decision or text."""
+    body = json.dumps(envelope(provider, '{"verdict":"pass"}')).replace("verdict", "verd\\ud800ict", 1)
+    assert "\\ud800" in body
+    stub = answering(200, body.encode())
+    try:
+        for truncated_ok in (False, True):
+            with pytest.raises(Refused, match="lone surrogate"):
+                make(provider, stub.url, ProvenanceLog(), truncated_ok=truncated_ok)("hi")
+    finally:
+        stub.close()
+
+
+@pytest.mark.parametrize("provider", REPORTS_FINISH)
+def test_an_error_field_beside_an_answer_is_refused_on_both_paths_and_a_null_one_is_not(provider):
+    """Hostile-input review D7 (2026-12-04), UAI-2 Annex B item 14: a provider that says something went wrong has not
+    given one answer that ended acceptably, even with a whole answer beside the error. A null `error` is no error."""
+    for error, refused in (({"type": "server_error", "message": "internal"}, True), (None, False)):
+        stub = answering(200, json.dumps({**envelope(provider, '{"verdict":"pass"}'), "error": error}).encode())
+        try:
+            for truncated_ok in (False, True):
+                call = make(provider, stub.url, ProvenanceLog(), truncated_ok=truncated_ok)
+                if refused:
+                    with pytest.raises(Refused, match="error field"):
+                        call("hi")
+                else:
+                    assert call("hi") == '{"verdict":"pass"}'
+        finally:
+            stub.close()
+
+
+@pytest.mark.parametrize("value", ["", False, {}, "SAFETY"])
+@pytest.mark.parametrize("provider", ["openai", "gemini"])
+def test_a_refusal_field_that_is_present_and_not_null_is_refused_on_both_paths(provider, value):
+    """Outside Go implementation D10 (2026-12-05), UAI-2 Annex B item 16: the Chat Completions `refusal` and Gemini's
+    `promptFeedback.blockReason` fail the call when present and not null, whatever the value; the reference had used truth."""
+    out = envelope(provider, '{"verdict":"pass"}')
+    if provider == "gemini":
+        out["promptFeedback"] = {"blockReason": value}
+    else:
+        out["choices"][0]["message"]["refusal"] = value
+    stub = answering(200, json.dumps(out).encode())
+    try:
+        for truncated_ok in (False, True):
+            with pytest.raises(Refused, match="refusal|blocked"):
+                make(provider, stub.url, ProvenanceLog(), truncated_ok=truncated_ok)("hi")
+    finally:
+        stub.close()
 
 
 @pytest.mark.parametrize("provider", REPORTS_FINISH)
@@ -440,7 +536,7 @@ def test_a_server_that_drips_its_answer_one_byte_at_a_time_is_cut_off_at_the_tim
 
     threading.Thread(target=serve, daemon=True).start()
     try:
-        for provider in ALL:
+        for provider in ALL_ROUTES:
             log, started = ProvenanceLog(), time.monotonic()
             with pytest.raises(Refused) as e:
                 make(provider, f"http://127.0.0.1:{listener.getsockname()[1]}", log, timeout_s=0.5)("hi")
@@ -497,7 +593,7 @@ def test_no_pattern_of_small_sends_keeps_a_call_open_past_its_one_time_limit(nam
     limit = 1.0
     listener, url = stalling_server([w * limit for w in STALLS[name]])
     try:
-        for provider in ALL:
+        for provider in ALL_ROUTES:
             log, started = ProvenanceLog(), time.monotonic()
             with pytest.raises(Refused) as e:
                 make(provider, url, log, timeout_s=limit)("hi")
@@ -575,7 +671,6 @@ def test_a_cloudflare_chat_completions_answer_is_read_and_says_it_finished():
     ([chat_choice(None)], "not one assistant text message"),
     ([chat_choice("ok", refusal="no")], "tool call or a refusal"),
     ([chat_choice("ok", function_call={"name": "f"})], "tool call or a refusal"),
-    ([chat_choice("   ")], "carries no text"),
 ])
 def test_a_cloudflare_chat_completions_answer_that_is_not_exactly_one_finished_text_is_refused(choices, why):
     stub, log, complete = cloudflare_with(cloudflare_chat(choices))
@@ -584,6 +679,17 @@ def test_a_cloudflare_chat_completions_answer_that_is_not_exactly_one_finished_t
             complete("p")
     finally:
         stub.close()
+
+
+@pytest.mark.parametrize("text", ["", "   "])
+def test_an_empty_cloudflare_answer_is_returned_in_either_shape_as_on_every_other_route(text):
+    """UAI-2 section 2.3 and Annex B item 4: an empty answer is an answer, not a malformed one."""
+    for body in (cloudflare_chat([chat_choice(text)]), {"success": True, "result": {"response": text}}):
+        stub, log, complete = cloudflare_with(body)
+        try:
+            assert complete("p") == text and log.records[0].outcome != "rejected"
+        finally:
+            stub.close()
 
 
 # ------------------------------------------------------------------------------------- OpenRouter specifics

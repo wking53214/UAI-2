@@ -18,8 +18,8 @@ Moved to `CHANGELOG.md`.
 
 ## Before tagging
 
-- [x] CI is green on this repository's default branch for Python 3.10 to 3.13: run #126 on `8e721ab` (the PR #33
-      merge), 2026-11-17 (earlier: run #114 on `d2cc38d`, the PR #29 merge, 2026-11-14; before that: run #36 on `60e103a`, the PR #8 merge, 2026-11-12). It runs on every push. From the PR #4 merge to the PR #7 merge it failed at the type-check
+- [x] CI is green on this repository's default branch for Python 3.10 to 3.13: run #187 on `c6c1033` (the PR #46
+      merge), 2026-11-17 (earlier: run #126 on `8e721ab`, the PR #33 merge, 2026-11-17; run #114 on `d2cc38d`, the PR #29 merge, 2026-11-14; before that: run #36 on `60e103a`, the PR #8 merge, 2026-11-12). It runs on every push. From the PR #4 merge to the PR #7 merge it failed at the type-check
       step only (tests, conformance and lint passed on all four versions); PR #8 fixed it. Keep it green: a red main
       reopens this item.
 - [ ] One live run per provider you intend to name as supported (`python interop/live_providers.py --out ...`), with
@@ -35,7 +35,7 @@ Moved to `CHANGELOG.md`.
 
 ## Pins that would need to move
 
-- **This repository pins CNS at `v4.0.0`.** Nothing here needs a newer CNS. No pin moves for a 0.1.0 release.
+- **This repository pins CNS at `v4.4.0`**, by its commit `3c33217` (a tag can be moved; a commit cannot). Nothing here needs more than 4.0.0. No pin moves for a 0.1.0 release.
 - **No repository pins this one today.** The 37 repositories found pinning CNS `v2.3.0` are unaffected: that tag
   contains no UAI-1 and no provider code, so none of them could be importing what moved.
 - **CNS no longer carries its own copy** of `cns_interop/` and `interop/`: CNS PR #126 removed it, and CNS v3.0.0

@@ -30,11 +30,44 @@ ambiguous and the checks accept either outcome for it; the other invariants stil
 SIGKILLs its own database backend a few milliseconds later, so the kill lands while the COMMIT is in flight (the server then
 runs crash recovery). The report counts how many such commits ended up committed and how many rolled back, so a run shows
 that BOTH outcomes of the window were reached, and every invariant is still checked afterwards.
+
+Reaching that window is a matter of timing, and a short run on a fast runner can miss it. `--min-cuts N` (with --mid-commit) keeps the
+run going past --seconds until N commits were really cut off in flight, up to --max-extend seconds; the report says how long it ran
+(`ran_seconds`, `extended_seconds`). Nothing about the invariants is relaxed: a run that never reaches the window still shows zero cuts.
+
+CHECKPOINTS (for runs of hours or days, on a host that may restart)
+
+    python interop/soak.py --seconds 86400 --state-dir /var/lib/uai-soak/run1 --checkpoint-every 600 --out report.json
+    python interop/soak.py --seconds 86400 --state-dir /var/lib/uai-soak/run1 --resume --out report.json   # after any interruption
+
+Without `--state-dir` nothing above changes: the run lives in temporary directories and ends in one piece. With it, everything
+that matters is kept in that directory (the PostgreSQL data directory, the worker logs, the hash-chained audit file, and
+`checkpoint.json`), and the run is cut into SEGMENTS of `--checkpoint-every` seconds. At the end of each segment the workers stop,
+the leases lapse, and ALL five invariants are checked on everything so far, so the result is written down as evidence: a run that
+dies at hour 20 still leaves a verified result up to its last checkpoint. The first segment that finds anything stops the run
+with the finding (an invariant that broke is not buried under more traffic).
+
+`--resume` carries on from the checkpoint. If the supervisor or the whole host died in the middle of a segment, the database
+server is stopped if it is still running and started again, so it goes through crash recovery on the data it had (a real chaos event
+in its own right), and the invariants are then checked over the work of the interrupted segment too. Workers left over from a killed
+supervisor stop on their own, and a lock file keeps two supervisors off one directory. The seed, workers, ids and mid-commit
+settings must match the checkpoint; `--seconds` may be raised to extend a finished run. Time the host was down is not counted
+as run time; the report lists it under `gaps`. A heartbeat is written every 30 s, so an interruption loses at most the last 30 s
+of run time and kill counts from the totals (the work itself is checked in full).
+
+What a checkpointed run is NOT: the traffic is paused for a few seconds at the end of each segment (and for as long as the check takes,
+which grows with the logs: they hold a line per attempt, and a 15 minute run wrote hundreds of thousands, so a multi-day run needs
+gigabytes and every checkpoint rereads all of it; use a large `--checkpoint-every` and a disk with room). The report says how long the pauses
+were (`paused_seconds`) and how many interruptions were recovered (`interruptions`); `uninterrupted` is true only for a run that was never
+resumed. A run that was resumed does not close the "one continuous soak of hours" gap in docs/EVIDENCE.md; only an uninterrupted one does.
+The state directory must be on a disk, not tmpfs, or a restart would lose it.
 """
 
 from __future__ import annotations
 
 import argparse
+import datetime
+import fcntl
 import json
 import multiprocessing as mp
 import os
@@ -46,7 +79,7 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Callable, Dict, List, Optional
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -62,8 +95,72 @@ from cns_interop.ledger_postgres import PostgresLedger  # noqa: E402
 SENDER = "uai:ed25519:" + "b" * 64
 
 
+def _until(deadline: Any) -> float:
+    """A worker's deadline is a plain time, or a shared value the supervisor may push later (see `min_cuts`)."""
+    return float(deadline.value) if hasattr(deadline, "value") else float(deadline)
+
+
+def _count(work: str, kind: str) -> int:
+    """How many times any worker has logged `kind` so far."""
+    n = 0
+    for name in os.listdir(work):
+        if name.endswith(".log"):
+            with open(os.path.join(work, name)) as fh:
+                n += sum(1 for line in fh if line.split(" ", 1)[0].strip() == kind)
+    return n
+
+
 def _log(fh: Any, kind: str, mid: str = "") -> None:
     fh.write(f"{kind} {mid}\n")
+
+
+def _iso(t: float) -> str:
+    return datetime.datetime.fromtimestamp(t, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _write_json_atomic(path: str, obj: Any) -> None:
+    """Write so that a crash at any instant leaves either the old file or the new one, never half of one."""
+    tmp = path + ".tmp"
+    with open(tmp, "w") as fh:
+        json.dump(obj, fh, indent=1, sort_keys=True)
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(tmp, path)
+    fd = os.open(os.path.dirname(path) or ".", os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _fs_type(path: str) -> str:
+    """The file system type that holds `path` ('' if unknown), from the longest matching mount point."""
+    real, best, fs = os.path.realpath(path), "", ""
+    try:
+        with open("/proc/mounts") as fh:
+            for line in fh:
+                parts = line.split()
+                mnt = parts[1].replace("\\040", " ")
+                if (real == mnt or real.startswith(mnt.rstrip("/") + "/")) and len(mnt) >= len(best):
+                    best, fs = mnt, parts[2]
+    except (OSError, IndexError):
+        return ""
+    return fs
+
+
+def _lock_state(state: str, wait_s: float = 30.0) -> Any:
+    """Hold an exclusive lock on the state directory for the life of the run. The workers inherit it, so while workers of a killed
+    supervisor are still alive the lock stays held and a second supervisor waits for them to stop instead of racing them."""
+    fh = open(os.path.join(state, "lock"), "a+")
+    end = time.time() + wait_s
+    while True:
+        try:
+            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return fh
+        except OSError:
+            if time.time() >= end:
+                raise SystemExit(f"{state} is in use: another soak, or workers of a killed one, still hold its lock") from None
+            time.sleep(0.5)
 
 
 def _kill_backend_soon(pid: int, delay_s: float) -> threading.Event:
@@ -81,13 +178,14 @@ def _kill_backend_soon(pid: int, delay_s: float) -> threading.Event:
     return cancelled
 
 
-def worker(dsn: str, table: str, audit: str, seed: int, ids: int, deadline: float, outdir: str, wid: int,
+def worker(dsn: str, table: str, audit: str, seed: int, ids: int, deadline: Any, outdir: str, wid: int,
            mid_commit: float = 0.0) -> None:
     """One worker process. It is killed at random by the chaos loop and by itself, and it never finishes cleanly on purpose."""
     rnd = random.Random(seed)
     log = open(os.path.join(outdir, f"w{wid}-{seed}.log"), "a", buffering=1)
     led = None
-    while time.time() < deadline:
+    parent = mp.parent_process()  # a worker whose supervisor was killed must not run on against the database and the audit file
+    while time.time() < _until(deadline) and (parent is None or parent.is_alive()):
         try:
             if led is None:
                 led = PostgresLedger(dsn, table=table, connect_timeout_s=1, statement_timeout_ms=2_000)
@@ -124,7 +222,9 @@ def worker(dsn: str, table: str, audit: str, seed: int, ids: int, deadline: floa
                     os.kill(os.getpid(), signal.SIGKILL)  # dies before COMMIT: neither the effect nor the spend may exist
                 cancel = None
                 if mid_commit > 0 and rnd.random() < mid_commit:
-                    cancel = _kill_backend_soon(db.info.backend_pid, rnd.uniform(0.0, 0.002))
+                    # The delay is denser near zero (one draw, so seeded runs use the same random stream): on a runner where COMMIT takes well
+                    # under a millisecond a uniform 0 to 2 ms timer almost always fires after the commit has returned.
+                    cancel = _kill_backend_soon(db.info.backend_pid, 0.002 * rnd.random() ** 2)
                 try:
                     db.commit()
                     if cancel is not None:
@@ -155,61 +255,210 @@ def worker(dsn: str, table: str, audit: str, seed: int, ids: int, deadline: floa
             time.sleep(0.3)
 
 
+def _segment(cluster: Any, table: str, audit: str, work: str, rnd: random.Random, workers: int, ids: int, mid_commit: float,
+             seconds: float, server_kills: int, kills: Dict[str, int], min_cuts: int, max_extend_s: float,
+             beat: Optional[Callable[[], None]] = None) -> float:
+    """Run the workers and the chaos loop for `seconds` (longer if `min_cuts` asks for it), then stop the workers.
+    `kills` is updated in place. `beat`, if given, is called about every 30 s. Returns how long it ran, in seconds."""
+    started = time.time()
+    deadline = mp.Value("d", started + seconds)  # shared, so the supervisor can extend it
+    procs: Dict[int, mp.Process] = {}
+
+    def spawn(slot: int) -> None:
+        p = mp.Process(target=worker, args=(cluster.dsn, table, audit, rnd.randrange(1 << 30), ids, deadline, work, slot, mid_commit))
+        p.start()
+        procs[slot] = p
+
+    for slot in range(workers):
+        spawn(slot)
+    next_chaos = time.time() + 3
+    last_beat = time.time()
+    while True:
+        if time.time() >= deadline.value:
+            # `min_cuts`: the window under test is reached by chance, so a short run may miss it. Keep going, up to a cap,
+            # until enough commits were really cut off in flight. The assertions stay as strict; only the run gets longer.
+            if (mid_commit > 0 and min_cuts > 0 and _count(work, "mid-commit-cut") < min_cuts
+                    and time.time() < started + seconds + max_extend_s):
+                deadline.value = time.time() + 2.0
+            else:
+                break
+        time.sleep(0.25)
+        if beat is not None and time.time() - last_beat >= 30:
+            beat()
+            last_beat = time.time()
+        for slot, p in list(procs.items()):
+            if not p.is_alive() and time.time() < deadline.value - 1:
+                spawn(slot)
+        if time.time() >= next_chaos:
+            next_chaos = time.time() + rnd.uniform(3, 8)
+            if rnd.random() < 0.5 and (server_kills < 0 or kills["server"] < server_kills):
+                cluster.kill()
+                kills["server"] += 1
+                time.sleep(rnd.uniform(0.5, 2.0))
+                cluster.start()
+                cluster.wait_ready()
+            else:
+                victim = rnd.choice(list(procs.values()))
+                if victim.is_alive() and victim.pid:
+                    os.kill(victim.pid, signal.SIGKILL)
+                    kills["worker"] += 1
+    for p in procs.values():
+        p.join(timeout=30)
+        if p.is_alive():
+            p.kill()
+    return time.time() - started
+
+
 def run(seconds: float = 60.0, workers: int = 6, ids: int = 30, seed: int = 1, server_kills: int = -1,
-        verbose: bool = True, mid_commit: float = 0.0) -> Dict[str, Any]:
+        verbose: bool = True, mid_commit: float = 0.0, min_cuts: int = 0, max_extend_s: float = 90.0,
+        state_dir: str = "", resume: bool = False, checkpoint_every: float = 600.0) -> Dict[str, Any]:
+    if state_dir:
+        return _run_checkpointed(seconds, workers, ids, seed, server_kills, verbose, mid_commit, min_cuts, max_extend_s,
+                                 state_dir, resume, checkpoint_every)
     rnd = random.Random(seed)
     work = tempfile.mkdtemp(prefix="uai-soak-")
     audit = os.path.join(work, "audit.jsonl")
     table = "soak_" + uuid.uuid4().hex[:10]
     cluster = Cluster().start()
     report: Dict[str, Any] = {"seconds": seconds, "workers": workers, "ids": ids, "seed": seed, "mid_commit": mid_commit,
-                              "findings": []}
+                              "min_cuts": min_cuts, "findings": []}
     try:
         cluster.wait_ready()
         PostgresLedger(cluster.dsn, table=table)
         with psycopg.connect(cluster.dsn, autocommit=True) as db:
             db.execute(f"CREATE TABLE {table}_effects (key text PRIMARY KEY, n int NOT NULL)")
-        deadline = time.time() + seconds
-        procs: Dict[int, mp.Process] = {}
-        counter = [0]
-
-        def spawn(slot: int) -> None:
-            counter[0] += 1
-            p = mp.Process(target=worker, args=(cluster.dsn, table, audit, rnd.randrange(1 << 30), ids, deadline, work, slot, mid_commit))
-            p.start()
-            procs[slot] = p
-
-        for slot in range(workers):
-            spawn(slot)
         kills = {"server": 0, "worker": 0}
-        next_chaos = time.time() + 3
-        while time.time() < deadline:
-            time.sleep(0.25)
-            for slot, p in list(procs.items()):
-                if not p.is_alive() and time.time() < deadline - 1:
-                    spawn(slot)
-            if time.time() >= next_chaos:
-                next_chaos = time.time() + rnd.uniform(3, 8)
-                if rnd.random() < 0.5 and (server_kills < 0 or kills["server"] < server_kills):
-                    cluster.kill()
-                    kills["server"] += 1
-                    time.sleep(rnd.uniform(0.5, 2.0))
-                    cluster.start()
-                    cluster.wait_ready()
-                else:
-                    victim = rnd.choice(list(procs.values()))
-                    if victim.is_alive() and victim.pid:
-                        os.kill(victim.pid, signal.SIGKILL)
-                        kills["worker"] += 1
-        for p in procs.values():
-            p.join(timeout=30)
-            if p.is_alive():
-                p.kill()
+        ran = _segment(cluster, table, audit, work, rnd, workers, ids, mid_commit, seconds, server_kills, kills, min_cuts, max_extend_s)
         report["kills"] = kills
+        report["ran_seconds"] = round(ran, 1)
+        report["extended_seconds"] = round(max(0.0, ran - seconds), 1)
         time.sleep(2.0)  # let every lease lapse
         report.update(check(cluster.dsn, table, audit, work))
     finally:
         cluster.cleanup()
+    if verbose:
+        print(json.dumps(report, indent=1, sort_keys=True))
+    return report
+
+
+def _term(signum: int, frame: Any) -> None:
+    raise KeyboardInterrupt  # so a plain `kill` still runs the `finally` that stops the database server cleanly
+
+
+def _run_checkpointed(seconds: float, workers: int, ids: int, seed: int, server_kills: int, verbose: bool, mid_commit: float,
+                      min_cuts: int, max_extend_s: float, state_dir: str, resume: bool, checkpoint_every: float) -> Dict[str, Any]:
+    """The same soak, kept in `state_dir` and cut into segments with all invariants checked and written down between them (see the
+    module docstring). Everything the run needs to carry on after a restart is in that directory."""
+    if checkpoint_every <= 0:
+        raise SystemExit("--checkpoint-every must be positive")
+    state = os.path.abspath(state_dir)
+    os.makedirs(state, exist_ok=True)
+    fs = _fs_type(state)
+    if fs in ("tmpfs", "ramfs"):
+        raise SystemExit(f"{state} is on {fs}, which a restart empties: give --state-dir a directory on a disk")
+    lock = _lock_state(state)  # noqa: F841  (held until this process ends; the workers inherit it)
+    ck_path = os.path.join(state, "checkpoint.json")
+    work = os.path.join(state, "work")
+    pgdir = os.path.join(state, "pg")
+    audit = os.path.join(work, "audit.jsonl")
+    params: Dict[str, Any] = {"seed": seed, "workers": workers, "ids": ids, "mid_commit": mid_commit}
+    began = time.time()
+    if os.path.exists(ck_path):
+        if not resume:
+            raise SystemExit(f"{state} already holds a checkpoint: pass --resume to carry on from it, or use an empty directory")
+        with open(ck_path) as fh:
+            ck: Dict[str, Any] = json.load(fh)
+        for key, value in params.items():
+            if ck["params"].get(key) != value:
+                raise SystemExit(f"cannot resume: --{key.replace('_', '-')} is {value!r} but the checkpoint was made with "
+                                 f"{ck['params'].get(key)!r}")
+        if ck.get("open_segment"):  # the last supervisor died in the middle of a segment
+            o = ck["open_segment"]
+            credited = max(0.0, o["last_seen"] - o["started"])  # it certainly ran until its last heartbeat
+            ck["active_seconds"] += credited
+            ck["interruptions"] += 1
+            ck["gaps"].append({"segment": o["index"], "started": _iso(o["started"]), "last_seen": _iso(o["last_seen"]),
+                               "resumed": _iso(began), "credited_seconds": round(credited, 1)})
+            ck["open_segment"] = None
+        ck["complete"] = False
+        fresh = False
+    else:
+        if resume:
+            raise SystemExit(f"--resume: there is no checkpoint in {state}")
+        if os.path.exists(pgdir):
+            raise SystemExit(f"{pgdir} exists but there is no checkpoint: an earlier run was cut off before it began; use an empty directory")
+        ck = {"version": 1, "table": "soak_" + uuid.uuid4().hex[:10], "params": params, "created": _iso(began), "invocations": 0,
+              "interruptions": 0, "segment_counter": 0, "active_seconds": 0.0, "paused_seconds": 0.0,
+              "kills": {"server": 0, "worker": 0}, "segments": [], "gaps": [], "open_segment": None, "last_check": None,
+              "complete": False}
+        fresh = True
+    os.makedirs(work, exist_ok=True)
+    table = ck["table"]
+    ck["invocations"] += 1
+    kills: Dict[str, int] = ck["kills"]
+    try:
+        old_term: Any = signal.signal(signal.SIGTERM, _term)
+    except ValueError:  # not the main thread
+        old_term = None
+    cluster = Cluster(data_dir=pgdir)
+    try:
+        if not fresh:
+            cluster.kill()  # if only the supervisor died the old server is still up: stop it hard; after a host crash this is a no-op
+        cluster.start()  # and on a data directory that was not shut down cleanly this runs crash recovery
+        cluster.wait_ready()
+        if fresh:
+            PostgresLedger(cluster.dsn, table=table)
+            with psycopg.connect(cluster.dsn, autocommit=True) as db:
+                db.execute(f"CREATE TABLE {table}_effects (key text PRIMARY KEY, n int NOT NULL)")
+        _write_json_atomic(ck_path, ck)
+        ran_any = False
+        while ck["active_seconds"] < seconds - 0.5 and not (ck["last_check"] and ck["last_check"]["findings"]):
+            remaining = seconds - ck["active_seconds"]
+            final = remaining <= checkpoint_every
+            idx = ck["segment_counter"]
+            ck["segment_counter"] += 1
+            t0 = time.time()
+            ck["open_segment"] = {"index": idx, "started": t0, "last_seen": t0}
+            _write_json_atomic(ck_path, ck)
+
+            def beat() -> None:
+                ck["open_segment"]["last_seen"] = time.time()
+                _write_json_atomic(ck_path, ck)
+
+            ran = _segment(cluster, table, audit, work, random.Random(f"{seed}:{idx}"), workers, ids, mid_commit,
+                           remaining if final else checkpoint_every, server_kills, kills, min_cuts if final else 0, max_extend_s, beat)
+            t_end = time.time()
+            time.sleep(2.0)  # let every lease lapse: this is what makes the check below exact
+            res = check(cluster.dsn, table, audit, work)
+            ck["active_seconds"] += ran
+            ck["paused_seconds"] += time.time() - t_end
+            ck["open_segment"] = None
+            ck["segments"].append({"index": idx, "started": _iso(t0), "ended": _iso(t_end), "active_seconds": round(ran, 1),
+                                   "ok": res["ok"], "effects": res["effects"], "audit_entries": res["audit_entries"],
+                                   "findings": res["findings"]})
+            ck["last_check"] = res
+            _write_json_atomic(ck_path, ck)
+            ran_any = True
+        if not ran_any:  # nothing ran in this invocation (already finished, or credited time reached the target): check what is there
+            time.sleep(2.0)
+            ck["last_check"] = check(cluster.dsn, table, audit, work)
+        res = ck["last_check"]
+        report: Dict[str, Any] = {"seconds": seconds, "workers": workers, "ids": ids, "seed": seed, "mid_commit": mid_commit,
+                                  "min_cuts": min_cuts}
+        report.update(res)
+        active = ck["active_seconds"]
+        report.update({"kills": kills, "ran_seconds": round(active, 1), "extended_seconds": round(max(0.0, active - seconds), 1),
+                       "state_dir": state, "checkpoint_every": checkpoint_every, "segments": len(ck["segments"]),
+                       "invocations": ck["invocations"], "interruptions": ck["interruptions"],
+                       "uninterrupted": ck["invocations"] == 1, "paused_seconds": round(ck["paused_seconds"], 1),
+                       "gaps": ck["gaps"]})
+        ck["complete"] = True
+        ck["report"] = report
+        _write_json_atomic(ck_path, ck)
+    finally:
+        cluster.detach()  # stop the server cleanly but keep its data: a later --resume needs it
+        if old_term is not None:
+            signal.signal(signal.SIGTERM, old_term)
     if verbose:
         print(json.dumps(report, indent=1, sort_keys=True))
     return report
@@ -274,9 +523,22 @@ def main(argv: List[str]) -> int:
     ap.add_argument("--server-kills", type=int, default=-1, help="at most this many server kills (default: no limit)")
     ap.add_argument("--mid-commit", type=float, default=0.0,
                     help="chance (0 to 1) that a worker's database backend is killed while its COMMIT is in flight")
+    ap.add_argument("--min-cuts", type=int, default=0,
+                    help="with --mid-commit: keep running past --seconds until this many commits were really cut off in flight")
+    ap.add_argument("--max-extend", type=float, default=90.0, help="the most --min-cuts may extend the run, in seconds")
     ap.add_argument("--out", default="", help="write the JSON report here")
+    ap.add_argument("--state-dir", default="",
+                    help="keep the run in this directory (on a disk, not tmpfs) and check every invariant every --checkpoint-every "
+                         "seconds, so it can be resumed after a restart")
+    ap.add_argument("--checkpoint-every", type=float, default=600.0,
+                    help="with --state-dir: seconds of traffic between checkpoints (the workers pause briefly at each one)")
+    ap.add_argument("--resume", action="store_true", help="with --state-dir: carry on from its checkpoint")
     opts = ap.parse_args(argv)
-    rep = run(opts.seconds, opts.workers, opts.ids, opts.seed, opts.server_kills, mid_commit=opts.mid_commit)
+    if opts.resume and not opts.state_dir:
+        ap.error("--resume needs --state-dir")
+    rep = run(opts.seconds, opts.workers, opts.ids, opts.seed, opts.server_kills, mid_commit=opts.mid_commit,
+              min_cuts=opts.min_cuts, max_extend_s=opts.max_extend, state_dir=opts.state_dir, resume=opts.resume,
+              checkpoint_every=opts.checkpoint_every)
     if opts.out:
         Path(opts.out).write_text(json.dumps(rep, indent=1, sort_keys=True) + "\n")
     return 0 if rep.get("ok") else 1

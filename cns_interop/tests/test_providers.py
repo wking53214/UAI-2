@@ -24,7 +24,7 @@ from test_session import CAP, DEC, REQ, Clock, doc  # type: ignore[import-not-fo
 
 from cns_interop.adapter import AdapterJudge, PromptedModelAdapter, ProviderInfo  # noqa: E402
 from cns_interop.envelope import Refused  # noqa: E402
-from cns_interop.providers import ProvenanceLog, anthropic_complete, copilot_complete, gemini_complete, openai_complete  # noqa: E402
+from cns_interop.providers import PROVENANCE_SCHEMA, ProvenanceLog, anthropic_complete, copilot_complete, gemini_complete, openai_complete  # noqa: E402
 from cns_interop.session import Decider, Requester  # noqa: E402
 from cns_interop.trust import TrustPolicy  # noqa: E402
 
@@ -144,6 +144,24 @@ def test_an_honest_answer_flows_through_the_strict_reader_and_the_policy_and_is_
         assert rec.finish_reason == FINISH[provider] and rec.outcome == "accepted" and "pass" in rec.reason
         low = exchange(make(provider, stub, log), log, income=100_000)
         assert low.verdict == "retry" and log.records[-1].outcome == "accepted"
+    finally:
+        stub.close()
+
+
+@pytest.mark.parametrize("provider", PROVIDERS)
+def test_every_record_names_its_format_and_has_its_own_call_id_in_memory_and_in_the_log_file(provider, tmp_path):
+    path = tmp_path / "provenance.jsonl"
+    stub, log = serving(provider, honest_model), ProvenanceLog(str(path))
+    try:
+        exchange(make(provider, stub, log), log)
+        exchange(make(provider, stub, log), log, income=100_000)
+        first, second = log.records
+        assert first.schema == second.schema == PROVENANCE_SCHEMA == "uai.provenance.v1"
+        assert len(first.call_id) == 32 and int(first.call_id, 16) >= 0
+        assert first.call_id != second.call_id
+        assert first.call_id != first.request_id   # this process's id for the call, not the provider's
+        written = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        assert [(w["schema"], w["call_id"]) for w in written] == [(r.schema, r.call_id) for r in log.records]
     finally:
         stub.close()
 

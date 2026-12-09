@@ -36,23 +36,38 @@ def free_port() -> int:
 
 
 class Cluster:
-    def __init__(self, *, config: Optional[List[str]] = None, hba_replication: bool = False) -> None:
+    def __init__(self, *, config: Optional[List[str]] = None, hba_replication: bool = False,
+                 data_dir: Optional[str] = None) -> None:
+        """With no `data_dir` this is a throwaway cluster in a fresh temp directory, as always. With `data_dir` the data
+        directory is the caller's and `cleanup()` is not the way to end it: if it already holds a cluster (it has a
+        PG_VERSION file) that cluster is ATTACHED (no initdb, same data, a new port and socket directory, since the old
+        ones may be gone or taken), otherwise one is created there. End such a cluster with `detach()`, which keeps the data."""
         self.bin, self.port = bindir(), free_port()
-        self.dir = tempfile.mkdtemp(prefix="uai-pg-")
+        existing = data_dir is not None and Path(data_dir, "PG_VERSION").exists()
+        if data_dir is None:
+            self.dir = tempfile.mkdtemp(prefix="uai-pg-")
+        else:
+            self.dir = data_dir
+            os.makedirs(self.dir, mode=0o700, exist_ok=True)
+            if not existing:
+                os.chmod(self.dir, 0o700)  # initdb and the server insist on it
+        # A short, private socket directory: a unix socket path may not exceed about 107 characters, so it never lives under `data_dir`.
         self.sock = tempfile.mkdtemp(prefix="uai-pgs-")
         self._root = os.geteuid() == 0
         if self._root:
             owner = pwd.getpwnam("postgres")
             for d in (self.dir, self.sock):
-                os.chown(d, owner.pw_uid, owner.pw_gid)
+                if d == self.sock or not existing:
+                    os.chown(d, owner.pw_uid, owner.pw_gid)
         self._extra = config or []
         self._hba = hba_replication
-        self._run(f"{self.bin}/initdb -D {self.dir} -A trust -U postgres")
+        if not existing:
+            self._run(f"{self.bin}/initdb -D {self.dir} -A trust -U postgres")
         conf = Path(self.dir, "postgresql.conf")
-        with conf.open("a") as fh:
+        with conf.open("a") as fh:  # the last setting wins, so an attach simply appends its own port and socket directory
             fh.write(f"\nport = {self.port}\nlisten_addresses = '127.0.0.1'\nunix_socket_directories = '{self.sock}'\n"
                      "fsync = on\nsynchronous_commit = on\n" + "\n".join(self._extra) + "\n")
-        if hba_replication:
+        if hba_replication and not existing:
             Path(self.dir, "pg_hba.conf").open("a").write("host replication all 127.0.0.1/32 trust\n")
 
     def _run(self, cmd: str, check: bool = True) -> subprocess.CompletedProcess:  # type: ignore[type-arg]
@@ -76,6 +91,11 @@ class Cluster:
 
     def dsn_via(self, port: int) -> str:
         return f"host=127.0.0.1 port={port} user=postgres dbname=postgres"
+
+    def detach(self) -> None:
+        """Stop the server and release its socket directory but KEEP the data directory, so a later `Cluster(data_dir=...)` resumes it."""
+        self.stop()
+        shutil.rmtree(self.sock, ignore_errors=True)
 
     def cleanup(self) -> None:
         self.kill()

@@ -128,8 +128,9 @@ def test_a_key_with_whitespace_or_a_hidden_character_inside_is_refused_and_never
 def test_a_newline_at_the_end_of_a_pasted_key_is_dropped_not_sent():
     stub = serving("groq", plain)
     try:
-        uai.connect("groq", "m", environ={"GROQ_API_KEY": KEY + "\n"}, base_url=stub.url).complete("hi")
-        assert stub.requests[0]["headers"]["authorization"] == "Bearer " + KEY
+        with pytest.raises(ValueError):
+            uai.connect("groq", "m", environ={"GROQ_API_KEY": KEY + "\n"}, base_url=stub.url).complete("hi")
+        assert stub.requests == []
     finally:
         stub.close()
 
@@ -210,6 +211,17 @@ def test_every_provider_answers_in_the_one_typed_shape(provider):
         body = json.loads(stub.requests[0]["raw"])
         limit = body.get("max_tokens") or body.get("generationConfig", {}).get("maxOutputTokens")
         assert limit == 512                                           # the portable profile's limit reaches the provider
+    finally:
+        stub.close()
+
+
+@pytest.mark.parametrize("provider", ALL)
+def test_a_cloudflare_edge_id_is_kept_apart_and_never_becomes_the_request_id(provider):
+    """UAI-2 Annex B item 7: cf-ray names Cloudflare's edge exchange, not the provider's request."""
+    stub = serving(provider, plain, {"cf-ray": "ray-123"})
+    try:
+        got = connected(provider, stub.url).model_provider().generate(request(provider))
+        assert got.request_id != "ray-123" and got.native_response["edge_id"] == "ray-123"
     finally:
         stub.close()
 
@@ -463,7 +475,7 @@ def test_refused_is_what_a_strict_client_raises_so_callers_have_one_thing_to_cat
 def test_the_live_runner_knows_all_eight_routes_and_will_not_call_one_that_lacks_its_account_or_address(monkeypatch, capsys):
     import live_providers
 
-    for name in list(KEY_VAR.values()) + ["UAI_ANTHROPIC_API_KEY", "CLOUDFLARE_ACCOUNT_ID", "AZURE_OPENAI_ENDPOINT"]:
+    for name in list(KEY_VAR.values()) + ["UAI_ANTHROPIC_API_KEY", "CLOUDFLARE_ACCOUNT_ID", "AZURE_OPENAI_ENDPOINT", "OPENROUTER_API_KEY"]:
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("CLOUDFLARE_API_TOKEN", KEY)
     monkeypatch.setenv("CLOUDFLARE_MODEL", "@cf/meta/m")

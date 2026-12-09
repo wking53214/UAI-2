@@ -1,0 +1,642 @@
+[
+ {
+  "id": "anthropic-duplicate-stop-reason",
+  "route": "anthropic",
+  "grok_expected": "undecided",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "anthropic-stop-reason-whitespace",
+  "route": "anthropic",
+  "grok_expected": "unknown",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "anthropic-stop-reason-case",
+  "route": "anthropic",
+  "grok_expected": "unknown",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "anthropic-empty-content-array",
+  "route": "anthropic",
+  "grok_expected": "invalid_response",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "anthropic-thinking-plus-text",
+  "route": "anthropic",
+  "grok_expected": "complete",
+  "python": "complete content='hello' usage={'input_tokens': 10, 'output_tokens': 5}",
+  "node": "complete content='hello' usage={'input_tokens': 10, 'output_tokens': 5}",
+  "agree": true
+ },
+ {
+  "id": "anthropic-refusal-field",
+  "route": "anthropic",
+  "grok_expected": "invalid_response",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "anthropic-usage-negative",
+  "route": "anthropic",
+  "grok_expected": "complete",
+  "python": "complete content='hello' usage=None",
+  "node": "complete content='hello' usage=None",
+  "agree": true
+ },
+ {
+  "id": "anthropic-usage-string",
+  "route": "anthropic",
+  "grok_expected": "complete",
+  "python": "complete content='hello' usage=None",
+  "node": "complete content='hello' usage=None",
+  "agree": true
+ },
+ {
+  "id": "anthropic-http-204-empty",
+  "route": "anthropic",
+  "grok_expected": "http_error",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "anthropic-trailing-data",
+  "route": "anthropic",
+  "grok_expected": "invalid_response",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "gemini-multiple-candidates",
+  "route": "gemini",
+  "grok_expected": "invalid_response",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "gemini-finish-reason-lowercase",
+  "route": "gemini",
+  "grok_expected": "unknown",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "gemini-safety-finish",
+  "route": "gemini",
+  "grok_expected": "invalid_response",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "gemini-empty-parts",
+  "route": "gemini",
+  "grok_expected": "invalid_response",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "gemini-mixed-part-types",
+  "route": "gemini",
+  "grok_expected": "invalid_response",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "gemini-usage-fractional",
+  "route": "gemini",
+  "grok_expected": "complete",
+  "python": "complete content='hello' usage=None",
+  "node": "complete content='hello' usage=None",
+  "agree": true
+ },
+ {
+  "id": "gemini-http-429-with-body",
+  "route": "gemini",
+  "grok_expected": "rate_limit",
+  "python": "refused:rate_limit",
+  "node": "refused:rate_limit",
+  "agree": true
+ },
+ {
+  "id": "gemini-top-level-array",
+  "route": "gemini",
+  "grok_expected": "invalid_response",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "gemini-bom-prefix",
+  "route": "gemini",
+  "grok_expected": "invalid_response",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "gemini-null-candidate",
+  "route": "gemini",
+  "grok_expected": "invalid_response",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-finish-reason-length-case",
+  "route": "openai",
+  "grok_expected": "unknown",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-finish-reason-length-case",
+  "route": "groq",
+  "grok_expected": "unknown",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-finish-reason-length-case",
+  "route": "copilot-azure",
+  "grok_expected": "unknown",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-multiple-choices",
+  "route": "openai",
+  "grok_expected": "invalid_response",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-multiple-choices",
+  "route": "groq",
+  "grok_expected": "invalid_response",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-multiple-choices",
+  "route": "copilot-azure",
+  "grok_expected": "invalid_response",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-content-null",
+  "route": "openai",
+  "grok_expected": "invalid_response",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-content-null",
+  "route": "groq",
+  "grok_expected": "invalid_response",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-content-null",
+  "route": "copilot-azure",
+  "grok_expected": "invalid_response",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-usage-missing-one",
+  "route": "openai",
+  "grok_expected": "complete",
+  "python": "complete content='hello' usage=None",
+  "node": "complete content='hello' usage=None",
+  "agree": true
+ },
+ {
+  "id": "openai-usage-missing-one",
+  "route": "groq",
+  "grok_expected": "complete",
+  "python": "complete content='hello' usage=None",
+  "node": "complete content='hello' usage=None",
+  "agree": true
+ },
+ {
+  "id": "openai-usage-missing-one",
+  "route": "copilot-azure",
+  "grok_expected": "complete",
+  "python": "complete content='hello' usage=None",
+  "node": "complete content='hello' usage=None",
+  "agree": true
+ },
+ {
+  "id": "openai-http-401",
+  "route": "openai",
+  "grok_expected": "authentication",
+  "python": "refused:authentication",
+  "node": "refused:authentication",
+  "agree": true
+ },
+ {
+  "id": "openai-http-401",
+  "route": "groq",
+  "grok_expected": "authentication",
+  "python": "refused:authentication",
+  "node": "refused:authentication",
+  "agree": true
+ },
+ {
+  "id": "openai-http-401",
+  "route": "copilot-azure",
+  "grok_expected": "authentication",
+  "python": "refused:authentication",
+  "node": "refused:authentication",
+  "agree": true
+ },
+ {
+  "id": "openai-http-200-error-object",
+  "route": "openai",
+  "grok_expected": "undecided",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-http-200-error-object",
+  "route": "groq",
+  "grok_expected": "undecided",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-http-200-error-object",
+  "route": "copilot-azure",
+  "grok_expected": "undecided",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-finish-reason-absent",
+  "route": "openai",
+  "grok_expected": "unknown",
+  "python": "unknown content='hello' usage={'input_tokens': 5, 'output_tokens': 1}",
+  "node": "unknown content='hello' usage={'input_tokens': 5, 'output_tokens': 1}",
+  "agree": true
+ },
+ {
+  "id": "openai-finish-reason-absent",
+  "route": "groq",
+  "grok_expected": "unknown",
+  "python": "unknown content='hello' usage={'input_tokens': 5, 'output_tokens': 1}",
+  "node": "unknown content='hello' usage={'input_tokens': 5, 'output_tokens': 1}",
+  "agree": true
+ },
+ {
+  "id": "openai-finish-reason-absent",
+  "route": "copilot-azure",
+  "grok_expected": "unknown",
+  "python": "unknown content='hello' usage={'input_tokens': 5, 'output_tokens': 1}",
+  "node": "unknown content='hello' usage={'input_tokens': 5, 'output_tokens': 1}",
+  "agree": true
+ },
+ {
+  "id": "openai-content-type-charset",
+  "route": "openai",
+  "grok_expected": "undecided",
+  "python": "complete content='hello' usage={'input_tokens': 5, 'output_tokens': 1}",
+  "node": "complete content='hello' usage={'input_tokens': 5, 'output_tokens': 1}",
+  "agree": true
+ },
+ {
+  "id": "openai-content-type-charset",
+  "route": "groq",
+  "grok_expected": "undecided",
+  "python": "complete content='hello' usage={'input_tokens': 5, 'output_tokens': 1}",
+  "node": "complete content='hello' usage={'input_tokens': 5, 'output_tokens': 1}",
+  "agree": true
+ },
+ {
+  "id": "openai-content-type-charset",
+  "route": "copilot-azure",
+  "grok_expected": "undecided",
+  "python": "complete content='hello' usage={'input_tokens': 5, 'output_tokens': 1}",
+  "node": "complete content='hello' usage={'input_tokens': 5, 'output_tokens': 1}",
+  "agree": true
+ },
+ {
+  "id": "openai-scalar-body",
+  "route": "openai",
+  "grok_expected": "invalid_response",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-scalar-body",
+  "route": "groq",
+  "grok_expected": "invalid_response",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-scalar-body",
+  "route": "copilot-azure",
+  "grok_expected": "invalid_response",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-huge-number",
+  "route": "openai",
+  "grok_expected": "complete",
+  "python": "complete content='hello' usage=None",
+  "node": "complete content='hello' usage=None",
+  "agree": true
+ },
+ {
+  "id": "openai-huge-number",
+  "route": "groq",
+  "grok_expected": "complete",
+  "python": "complete content='hello' usage=None",
+  "node": "complete content='hello' usage=None",
+  "agree": true
+ },
+ {
+  "id": "openai-huge-number",
+  "route": "copilot-azure",
+  "grok_expected": "complete",
+  "python": "complete content='hello' usage=None",
+  "node": "complete content='hello' usage=None",
+  "agree": true
+ },
+ {
+  "id": "cloudflare-legacy-no-finish",
+  "route": "cloudflare",
+  "grok_expected": "unknown",
+  "python": "unknown content='hello' usage=None",
+  "node": "unknown content='hello' usage=None",
+  "agree": true
+ },
+ {
+  "id": "cloudflare-newer-length",
+  "route": "cloudflare",
+  "grok_expected": "max_tokens",
+  "python": "unknown content='hello' usage=None",
+  "node": "unknown content='hello' usage=None",
+  "agree": true
+ },
+ {
+  "id": "cloudflare-success-false",
+  "route": "cloudflare",
+  "grok_expected": "provider_error",
+  "python": "refused:provider_error",
+  "node": "refused:provider_error",
+  "agree": true
+ },
+ {
+  "id": "cloudflare-empty-response-field",
+  "route": "cloudflare",
+  "grok_expected": "unknown",
+  "python": "unknown content='' usage=None",
+  "node": "unknown content='' usage=None",
+  "agree": true
+ },
+ {
+  "id": "cloudflare-http-503",
+  "route": "cloudflare",
+  "grok_expected": "http_error",
+  "python": "refused:http_error",
+  "node": "refused:http_error",
+  "agree": true
+ },
+ {
+  "id": "cloudflare-result-array",
+  "route": "cloudflare",
+  "grok_expected": "invalid_response",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "cloudflare-nul-in-text",
+  "route": "cloudflare",
+  "grok_expected": "unknown",
+  "python": "unknown content='hel\\x00lo' usage=None",
+  "node": "unknown content='hel\\x00lo' usage=None",
+  "agree": true
+ },
+ {
+  "id": "cloudflare-duplicate-result-key",
+  "route": "cloudflare",
+  "grok_expected": "undecided",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "cloudflare-whitespace-only-body",
+  "route": "cloudflare",
+  "grok_expected": "invalid_response",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "cloudflare-lone-surrogate",
+  "route": "cloudflare",
+  "grok_expected": "undecided",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "real-whitespace-only-body",
+  "route": "cloudflare",
+  "grok_expected": "mine",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "valid-json-then-real-newline",
+  "route": "anthropic",
+  "grok_expected": "mine",
+  "python": "complete content='hello' usage={'input_tokens': 7, 'output_tokens': 2}",
+  "node": "complete content='hello' usage={'input_tokens': 7, 'output_tokens': 2}",
+  "agree": true
+ },
+ {
+  "id": "valid-json-then-newline-garbage",
+  "route": "anthropic",
+  "grok_expected": "mine",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "valid-json-then-second-object",
+  "route": "openai",
+  "grok_expected": "mine",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "valid-json-then-second-object",
+  "route": "groq",
+  "grok_expected": "mine",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "valid-json-then-second-object",
+  "route": "copilot-azure",
+  "grok_expected": "mine",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "anthropic-error-plus-answer",
+  "route": "anthropic",
+  "grok_expected": "mine",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "gemini-error-plus-answer",
+  "route": "gemini",
+  "grok_expected": "mine",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-duplicate-finish",
+  "route": "openai",
+  "grok_expected": "mine",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-duplicate-finish",
+  "route": "groq",
+  "grok_expected": "mine",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-duplicate-finish",
+  "route": "copilot-azure",
+  "grok_expected": "mine",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-duplicate-content",
+  "route": "openai",
+  "grok_expected": "mine",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-duplicate-content",
+  "route": "groq",
+  "grok_expected": "mine",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-duplicate-content",
+  "route": "copilot-azure",
+  "grok_expected": "mine",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-lone-surrogate-content",
+  "route": "openai",
+  "grok_expected": "mine",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-lone-surrogate-content",
+  "route": "groq",
+  "grok_expected": "mine",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-lone-surrogate-content",
+  "route": "copilot-azure",
+  "grok_expected": "mine",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-invalid-utf8-raw",
+  "route": "openai",
+  "grok_expected": "mine",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-invalid-utf8-raw",
+  "route": "groq",
+  "grok_expected": "mine",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ },
+ {
+  "id": "openai-invalid-utf8-raw",
+  "route": "copilot-azure",
+  "grok_expected": "mine",
+  "python": "refused:invalid_response",
+  "node": "refused:invalid_response",
+  "agree": true
+ }
+]

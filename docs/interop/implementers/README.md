@@ -21,7 +21,11 @@ disagreement is the most useful thing you can do: each is either a bug in yours,
 | `contracts/uai1/run_conformance.py` | stand-alone runner (standard library only) that drives your adapter program through the suite |
 | `contracts/uai-vectors.json`, `contracts/digest-vectors.json` | signed envelopes and the canonical digest answer key |
 | `docs/interop/SECURITY_PROFILES.md` | crypto and transport profiles, and what each does not give |
-| `interop/conformance/reference_adapter.py`, `interop/node/conformance_adapter.mjs` | two example adapters (about 30 lines each) |
+| `docs/interop/implementers/DISAGREEMENT_REPORT.md` | a template for reporting where your implementation and the suite or the text disagree |
+| `docs/interop/implementers/KNOWN_AMBIGUITIES.md` | what the specifications leave open and what the suites cannot check. Read it before you start |
+| `reproduce.py` (at the top of the kit) | checks every kit file against the manifest, runs the suite against your adapter, and writes a report you can send back |
+| `contracts/uai1/build_kit.py` | builds a zip of everything above with a SHA-256 manifest and **no implementation source** (`python contracts/uai1/build_kit.py --out uai1-kit.zip`); hand that to a team that should work from the documents alone |
+| `interop/conformance/reference_adapter.py`, `interop/node/conformance_adapter.mjs` | two example adapters (about 30 lines each). **Not in the kit**: they sit on the shipped implementations |
 
 ## Minimal implementation, in order
 
@@ -66,6 +70,24 @@ them. The one case marked `basis: "reference"` shows what a receiver with no rep
 conforming (UAI-1.md section 2), so that case illustrates rather than requires. The runner has been shown to fail an
 implementation that accepts everything and one that refuses everything.
 
+### What the suite covers, and what it does not
+
+The suite covers one operation: **receiving**. That is reading a message strictly, opening the envelope, admitting the
+signer, checking the audience, kind and time, and spending the message once (UAI-1.md sections 1 to 3). Passing it says
+nothing about the rest of the specification. These parts are tested only inside this repository, against its own two
+implementations, and the kit holds no answer key for them:
+
+| Part of UAI-1.md | Tested in this repository by |
+|---|---|
+| Section 5, the exchange | `cns_interop/tests/test_negotiation.py`, `cns_interop/tests/test_session.py` |
+| Section 6, selective disclosure | `cns_interop/tests/test_adapter.py`, `cns_interop/tests/test_negotiation.py` |
+| Section 7, the decision; 7a, grants and permits | `cns_interop/tests/test_grants.py`, `cns_interop/tests/test_grants_enforced.py`, `cns_interop/tests/test_partial_decision_export.py` |
+| Revocation | `cns_interop/tests/test_revocation.py`, `cns_interop/tests/test_receiver_revocation.py` |
+| 7c, clock trust on a shared ledger | `cns_interop/tests/test_clock_trust.py`, `cns_interop/tests/test_clock_trust_production.py` |
+| The replay ledger under failure | `cns_interop/tests/test_ledger_conformance.py`, `cns_interop/tests/test_node_ledger_conformance.py`, `cns_interop/tests/test_ledger_postgres.py` |
+
+If you implement any of these parts, the suite cannot confirm it. Say so in your report and describe how you checked it.
+
 ## Security requirements (MUST)
 
 - Check signatures strictly (step 3). Do not fall back to a lenient verifier.
@@ -87,6 +109,6 @@ Runnable, using only the supported API: `interop/examples/quickstart.py`, `inter
 
 ## What this package does not establish
 
-That a third party can implement UAI-1 from it (no one has), that the specification is free of ambiguity beyond the 33
-cases, that the two shipped implementations are correct against anything outside this repository, or anything about the
+That a third party can implement UAI-1 from it (no one has), that the specification is free of ambiguity beyond what the
+suite's cases cover, that the two shipped implementations are correct against anything outside this repository, or anything about the
 content a participant sends. Delegation is deliberately not specified.

@@ -38,15 +38,20 @@ import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
-from dataclasses import asdict, dataclass
+import uuid
+from dataclasses import asdict, dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .envelope import Refused
 
-__all__ = ["Provenance", "ProvenanceLog", "anthropic_complete", "gemini_complete", "openai_complete", "copilot_complete",
+__all__ = ["PROVENANCE_SCHEMA", "Provenance", "ProvenanceLog", "anthropic_complete", "gemini_complete", "openai_complete", "copilot_complete",
            "groq_complete", "openrouter_complete", "cloudflare_complete", "MAX_RESPONSE_BYTES"]
 
 MAX_RESPONSE_BYTES = 262_144
+
+#: The format of a `Provenance` record. It is written into every record, so a log written today can still be read correctly
+#: after the record changes. Change it whenever a field is added, removed or given a new meaning.
+PROVENANCE_SCHEMA = "uai.provenance.v1"
 
 
 def _digest(data: bytes) -> str:
@@ -69,6 +74,11 @@ class Provenance:
     input_tokens: Optional[int] = None   # as the provider reported them, when it did
     output_tokens: Optional[int] = None
     request_id: str = ""                 # the provider's own id for the exchange, when it gives one
+    schema: str = PROVENANCE_SCHEMA      # the record format (see PROVENANCE_SCHEMA)
+    call_id: str = field(default_factory=lambda: uuid.uuid4().hex)  # this process's own id for this one provider call, unique
+    #   per record and made here, not by the provider: a line in a log, a piece of evidence or a later record can name it
+    edge_id = ""    # Cloudflare's cf-ray for the exchange, when its edge answered. Not a dataclass field, so the record
+    #   format is unchanged; it names the edge, never the provider's request (UAI-2 Annex B item 7)
 
 
 class ProvenanceLog:
@@ -197,8 +207,8 @@ def _post(url: str, headers: Dict[str, str], body: Dict[str, Any], timeout_s: fl
     status, raw, ray = box["ok"]
     if rec is not None:
         rec.http_status = status
-        if ray and not rec.request_id:
-            rec.request_id = ray[:120]
+        if ray:
+            rec.edge_id = ray[:120]     # never request_id: it names Cloudflare's edge, not the provider's request
     return status, raw
 
 
@@ -241,6 +251,46 @@ def _secrets_in(headers: Dict[str, str]) -> Tuple[str, ...]:
     return tuple(out)
 
 
+class _DuplicateKey(ValueError):
+    """A JSON object in a provider's answer names one key twice (UAI-2 section 3.3, Annex B item 12)."""
+
+
+def _no_duplicate_keys(pairs: List[Tuple[str, Any]]) -> Dict[str, Any]:
+    """An object hook that refuses a repeated key, so no parser's first-wins or last-wins choice picks the answer."""
+    out: Dict[str, Any] = {}
+    for key, value in pairs:
+        if key in out:
+            raise _DuplicateKey(key)
+        out[key] = value
+    return out
+
+
+def _holds_a_lone_surrogate(value: Any) -> bool:
+    """True if any key or string in a parsed answer holds an unpaired surrogate (an escape like \\ud800 alone), which is
+    not Unicode text (UAI-2 section 3.3, Annex B item 13). Walked without recursion, so depth costs no stack."""
+    todo = [value]
+    while todo:
+        item = todo.pop()
+        if isinstance(item, dict):
+            todo.extend(item.keys())
+            todo.extend(item.values())
+        elif isinstance(item, list):
+            todo.extend(item)
+        elif isinstance(item, str):
+            try:
+                item.encode("utf-8")
+            except UnicodeEncodeError:
+                return True
+    return False
+
+
+def _no_error_field(out: Dict[str, Any]) -> None:
+    """A 200 that carries an `error` field (present, not null), with an answer or without one, is not one text answer that
+    ended acceptably (UAI-2 section 4.2, Annex B item 14). For the formats with no field of their own for a failed run."""
+    if out.get("error") is not None:
+        raise _refused("the provider's answer carries an error field", "invalid_response")
+
+
 def _read_json(status: int, raw: bytes, max_bytes: int, *, detail_secrets: Optional[Tuple[str, ...]] = None) -> Dict[str, Any]:
     if len(raw) > max_bytes:
         raise _refused(f"the provider's answer is larger than {max_bytes} bytes", "response_too_large")
@@ -252,11 +302,15 @@ def _read_json(status: int, raw: bytes, max_bytes: int, *, detail_secrets: Optio
         raise _refused(f"the provider answered HTTP {status}" + suffix,
                        {401: "authentication", 403: "permission"}.get(status, "http_error"))
     try:
-        value = json.loads(raw.decode("utf-8"))
+        value = json.loads(raw.decode("utf-8"), object_pairs_hook=_no_duplicate_keys)
+    except _DuplicateKey:
+        raise _refused("the provider's answer repeats a key in one object", "invalid_response") from None
     except (ValueError, UnicodeDecodeError):
         raise _refused("the provider's answer is not JSON", "invalid_response") from None
     if not isinstance(value, dict):
         raise _refused("the provider's answer is not a JSON object", "invalid_response")
+    if _holds_a_lone_surrogate(value):
+        raise _refused("the provider's answer holds a lone surrogate, which is not text", "invalid_response")
     return value
 
 
@@ -310,8 +364,9 @@ def anthropic_complete(api_key: str, model: str, log: ProvenanceLog, *, base_url
                        max_response_bytes: int = MAX_RESPONSE_BYTES, truncated_ok: bool = False) -> Callable[[str], str]:
     """`complete(prompt)` over the Anthropic Messages API. The key lives only in this closure.
 
-    `truncated_ok` is for callers that want text, not a decision: an answer cut off at the token limit is returned and the
-    record says so in `finish_reason`. It stays False wherever the text is read as a recommendation.
+    `truncated_ok` is for callers that want text, not a decision: an answer cut off at the token limit, or one that reports
+    no ending at all (UAI-2 section 3.4: `unknown`), is returned and the record says so in `finish_reason`. It stays False
+    wherever the text is read as a recommendation, where both are refused.
 
     Current models think by default, and thinking spends output tokens before the answer, so `max_tokens` leaves room for it.
     Thinking blocks (`thinking`, `redacted_thinking`) carry no answer and are skipped; what remains must be exactly one text
@@ -328,7 +383,8 @@ def anthropic_complete(api_key: str, model: str, log: ProvenanceLog, *, base_url
                             {"x-api-key": api_key, "anthropic-version": "2023-06-01"}, body, timeout_s, max_response_bytes, rec)
         rec.response_sha256 = _digest(raw[:max_response_bytes])
         out = _read_json(status, raw, max_response_bytes, detail_secrets=(api_key,))
-        rec.model_reported, rec.finish_reason = str(out.get("model", "")), str(out.get("stop_reason", ""))
+        _no_error_field(out)
+        rec.model_reported, rec.finish_reason = str(out.get("model", "")), _finish(out.get("stop_reason"))
         _usage(rec, out.get("usage"), "input_tokens", "output_tokens")
         _request_id(rec, out.get("id"))
         blocks = out.get("content")
@@ -337,7 +393,7 @@ def anthropic_complete(api_key: str, model: str, log: ProvenanceLog, *, base_url
             category = details.get("category") if isinstance(details, dict) else None
             label = str(category)[:40] if isinstance(category, str) and category else "unspecified"
             raise Refused("provider", f"the provider declined the request (stop_reason 'refusal', category {label!r}): no answer")
-        if rec.finish_reason != "end_turn" and not (truncated_ok and rec.finish_reason == "max_tokens"):
+        if rec.finish_reason != "end_turn" and not (truncated_ok and rec.finish_reason in ("max_tokens", "")):
             raise Refused("provider", f"the answer did not end normally (stop_reason {rec.finish_reason!r}): it may be cut off")
         if not isinstance(blocks, list):
             raise Refused("provider", "the answer is not exactly one text block")
@@ -370,14 +426,18 @@ def gemini_complete(api_key: str, model: str, log: ProvenanceLog, *, base_url: s
         status, raw = _post(url, {"x-goog-api-key": api_key}, body, timeout_s, max_response_bytes, rec)
         rec.response_sha256 = _digest(raw[:max_response_bytes])
         out = _read_json(status, raw, max_response_bytes, detail_secrets=(api_key,))
+        _no_error_field(out)
+        feedback = out.get("promptFeedback")
+        if isinstance(feedback, dict) and feedback.get("blockReason") is not None:   # a refusal field (3.3, Annex B item 16)
+            raise _refused("the provider blocked the prompt (promptFeedback.blockReason)", "invalid_response")
         rec.model_reported = str(out.get("modelVersion", ""))
         _usage(rec, out.get("usageMetadata"), "promptTokenCount", "candidatesTokenCount")
         _request_id(rec, out.get("responseId"))
         cands = out.get("candidates")
         if not isinstance(cands, list) or len(cands) != 1 or not isinstance(cands[0], dict):
             raise Refused("provider", "the answer is not exactly one candidate (a blocked prompt returns none)")
-        rec.finish_reason = str(cands[0].get("finishReason", ""))
-        if rec.finish_reason != "STOP" and not (truncated_ok and rec.finish_reason == "MAX_TOKENS"):
+        rec.finish_reason = _finish(cands[0].get("finishReason"))
+        if rec.finish_reason != "STOP" and not (truncated_ok and rec.finish_reason in ("MAX_TOKENS", "")):
             raise Refused("provider", f"the answer did not finish normally (finishReason {rec.finish_reason!r})")
         parts = (cands[0].get("content") or {}).get("parts") if isinstance(cands[0].get("content"), dict) else None
         if not isinstance(parts, list) or len(parts) != 1 or not isinstance(parts[0], dict) or not isinstance(parts[0].get("text"), str):
@@ -396,10 +456,16 @@ def _chat_call(model: str, prompt: str, rec: Provenance, url: str, headers: Dict
     status, raw = _post(url, headers, body, timeout_s, max_bytes, rec)
     rec.response_sha256 = _digest(raw[:max_bytes])
     out = _read_json(status, raw, max_bytes, detail_secrets=_secrets_in(headers))
+    _no_error_field(out)
     rec.model_reported = str(out.get("model", ""))
     _usage(rec, out.get("usage"), "prompt_tokens", "completion_tokens")
     _request_id(rec, out.get("id"))
     return _read_choice(rec, out, truncated_ok)
+
+
+def _finish(value: Any) -> str:
+    """A provider's finish value as text: "" when it is missing or null, so that no ending reads as no ending."""
+    return "" if value is None else str(value)
 
 
 def _read_choice(rec: Provenance, out: Dict[str, Any], truncated_ok: bool) -> str:
@@ -407,13 +473,13 @@ def _read_choice(rec: Provenance, out: Dict[str, Any], truncated_ok: bool) -> st
     choices = out.get("choices")
     if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
         raise Refused("provider", "the answer is not exactly one choice")
-    rec.finish_reason = str(choices[0].get("finish_reason", ""))
-    if rec.finish_reason != "stop" and not (truncated_ok and rec.finish_reason == "length"):
+    rec.finish_reason = _finish(choices[0].get("finish_reason"))
+    if rec.finish_reason != "stop" and not (truncated_ok and rec.finish_reason in ("length", "")):
         raise Refused("provider", f"the answer did not finish normally (finish_reason {rec.finish_reason!r}): it may be cut off or filtered")
     msg = choices[0].get("message")
     if not isinstance(msg, dict) or msg.get("role") != "assistant" or not isinstance(msg.get("content"), str):
         raise Refused("provider", "the answer is not one assistant text message")
-    if msg.get("tool_calls") or msg.get("function_call") or msg.get("refusal"):
+    if msg.get("tool_calls") or msg.get("function_call") or msg.get("refusal") is not None:  # refusal: present and not null (3.3)
         raise Refused("provider", "the answer carries a tool call or a refusal, not plain text")
     return str(msg["content"])
 
@@ -476,14 +542,16 @@ def openrouter_complete(api_key: str, model: str, log: ProvenanceLog, *, base_ur
 
 def cloudflare_complete(api_key: str, model: str, log: ProvenanceLog, *, account_id: str,
                         base_url: str = "https://api.cloudflare.com/client/v4", timeout_s: float = 45.0,
-                        max_tokens: int = 512, max_response_bytes: int = MAX_RESPONSE_BYTES) -> Callable[[str], str]:
+                        max_tokens: int = 512, max_response_bytes: int = MAX_RESPONSE_BYTES,
+                        truncated_ok: bool = False) -> Callable[[str], str]:
     """`complete(prompt)` over Cloudflare Workers AI (`/accounts/<account>/ai/run/<model>`), with an API token.
 
     `account_id` is yours and is letters and digits only. `model` is a catalog name such as "@cf/meta/llama-3.1-8b-instruct".
     Older catalog models answer `{"response": text}` and do not say why the answer ended, so a cut-off answer cannot be told
     from a complete one: the record's `finish_reason` stays empty, and a decider that must not act on a truncated answer
     should use a provider that reports it. Newer models answer in the Chat Completions shape (`choices`), which is read with
-    the same exact rules as the OpenAI-compatible routes: one choice, finished with `stop`, one plain text message."""
+    the same exact rules as the OpenAI-compatible routes: one choice, finished with `stop`, one plain text message, and with
+    `truncated_ok` an answer that reports `length` is returned as the others are (UAI-2 Annex B item 3)."""
     if not api_key or not model or "?" in model or "#" in model or ".." in model:
         raise ValueError("an API token and a plain model name are needed")
     if not isinstance(account_id, str) or not account_id.isalnum():
@@ -508,12 +576,10 @@ def cloudflare_complete(api_key: str, model: str, log: ProvenanceLog, *, account
             rec.model_reported = str(result.get("model", ""))
             _usage(rec, result.get("usage"), "prompt_tokens", "completion_tokens")
             _request_id(rec, result.get("id"))
-            answer = _read_choice(rec, result, truncated_ok=False)
-            if not answer.strip():
-                raise Refused("provider", "the answer carries no text")
-            return answer
+            # an empty answer is still an answer, as on every other route (UAI-2 section 2.3, Annex B item 4)
+            return _read_choice(rec, result, truncated_ok=truncated_ok)
         text = result.get("response") if isinstance(result, dict) else None
-        if not isinstance(text, str) or not text.strip():
+        if not isinstance(text, str):
             raise Refused("provider", "the answer carries no text")
         _usage(rec, result.get("usage") if isinstance(result, dict) else None, "prompt_tokens", "completion_tokens")
         return text

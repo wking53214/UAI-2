@@ -42,7 +42,7 @@ class _Spec:
     make: Callable[..., Callable[[str], str]]
     extra: Tuple[Tuple[str, str], ...] = ()   # (client argument, environment variable) pairs that are needed as well
     fixed: Tuple[Tuple[str, Any], ...] = ()   # client arguments this entry always passes
-    reports_finish: bool = True      # the provider says why an answer ended
+    reports_finish: bool = True      # every model on the route says why an answer ended (False: some do not, UAI-2 3.5)
 
 
 #: The providers `connect` knows, by the name a caller gives. Adding one means a client in cns_interop.providers and a row here.
@@ -120,14 +120,16 @@ class Connection:
                                   usage=usage, request_id=rec.request_id or None,
                                   native_response={"finish_reason": rec.finish_reason, "model_reported": rec.model_reported,
                                                    "request_sha256": rec.request_sha256,
-                                                   "response_sha256": rec.response_sha256})
+                                                   "response_sha256": rec.response_sha256,
+                                                   **({"edge_id": rec.edge_id} if rec.edge_id else {})})
 
         return PortableTextProvider(complete, self.provider, self.model)
 
 
 def _first(env: Mapping[str, str], names: Tuple[str, ...]) -> str:
-    # a pasted key often ends in a newline; anything odd inside the key is refused by the client, which never shows it
-    return next((v for v in (str(env.get(n, "")).strip() for n in names) if v), "")
+    # Taken as set, never trimmed: whitespace around a key is whitespace in it, and the client refuses it before any request
+    # is built, without showing the key (UAI-2 section 8.5; Annex B item 10). A pasted key often ends in a newline.
+    return next((v for v in (str(env.get(n, "")) for n in names) if v), "")
 
 
 def connect(provider: str, model: str, *, environ: Optional[Mapping[str, str]] = None, log: Optional[ProvenanceLog] = None,
@@ -167,7 +169,7 @@ def connect(provider: str, model: str, *, environ: Optional[Mapping[str, str]] =
         extra: Dict[str, Any] = dict(options)
         if max_tokens is not None:
             extra["max_tokens"] = max_tokens
-        if truncated_ok and spec.reports_finish:
+        if truncated_ok:  # a route whose older models never report an ending accepts this for the ones that do (Annex B 3)
             extra["truncated_ok"] = True
         return spec.make(key, model, to, **extra)
 
