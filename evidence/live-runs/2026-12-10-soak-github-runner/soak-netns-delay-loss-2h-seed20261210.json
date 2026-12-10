@@ -1,0 +1,48 @@
+{
+ "ambiguous": 160,
+ "ambiguous_committed": 7,
+ "ambiguous_rolled_back": 153,
+ "audit_entries": 33531,
+ "database": {
+  "host": "10.231.233.2",
+  "net_faults": [
+   "blackhole",
+   "cut"
+  ],
+  "port": "5432"
+ },
+ "effects": 28128,
+ "extended_seconds": 2.6,
+ "findings": [],
+ "ids": 40,
+ "kills": {
+  "net:blackhole": 135,
+  "net:cut": 144,
+  "server": 617,
+  "worker": 366
+ },
+ "ledger_committed": 28128,
+ "mid_commit": 0.0,
+ "min_cuts": 0,
+ "netem_at_end": true,
+ "ok": true,
+ "ran_seconds": 7202.6,
+ "seconds": 7200.0,
+ "seed": 20261210,
+ "setup": "same machine, PostgreSQL in its own network namespace behind a veth pair; network faults: link cut and blackhole; added delay 20 ms and packet loss 1 percent each way; NOT separate hosts",
+ "tally": {
+  "abandoned": 3323,
+  "ambiguous": 160,
+  "commit-lease_lost": 425,
+  "committed": 28118,
+  "db-error": 1978,
+  "released": 3885,
+  "reserve-replayed": 10020,
+  "reserve-unavailable": 12777,
+  "reserved": 40938,
+  "unavailable-lease_lost": 9,
+  "unavailable-unavailable": 5745
+ },
+ "told_committed": 28118,
+ "workers": 8
+}
