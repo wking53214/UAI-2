@@ -126,3 +126,22 @@ def test_failovers_under_load_lose_nothing_anyone_was_told():
     assert report["require_sync"] is True and report["told_committed"] > 0
     assert report["effects"] == report["ledger_committed"]
     assert "NOT separate hosts" in report["setup"]
+
+
+def test_the_negative_control_an_asynchronous_failover_that_loses_commits_is_reported():
+    # Step 5.3. The same failovers with an ASYNCHRONOUS standby and the link cut 1.5 s before each: commits a worker was
+    # told succeeded never reached the standby. The checks must say so. Losing some depends on commits landing in the
+    # cut, so this soaks again, up to 3 times, until a loss was reported; a soak that misses it must find nothing else.
+    sys.path.insert(0, str(ROOT / "interop"))
+    import soak_failover  # type: ignore[import-not-found]
+    for attempt in range(3):
+        report = soak_failover.run(40, 6, 20, 3 + attempt, synchronous=False)
+        assert report["failovers"] >= 1 and "require_sync" not in report
+        assert "NEGATIVE CONTROL" in report["setup"]
+        others = [f for f in report["findings"] if not f.startswith("DURABLE broken")]
+        assert others == [], others
+        if report["control_detected_loss"]:
+            assert report["ok"] is False
+            break
+    else:
+        raise AssertionError("the checks did not report a lost commit in 3 asynchronous failover soaks")

@@ -3,8 +3,8 @@
     python interop/soak_failover.py --seconds 1800 --workers 8 --ids 40 --seed 1 --out report.json
 
 It starts two PostgreSQL servers on this machine: a primary, and a streaming standby made from it with pg_basebackup.
-The standby is synchronous and the soak runs with `--require-sync`: a commit counts only once the standby has applied it.
-The soak's server crash becomes a FAILOVER:
+With `--synchronous` (the default) the standby is synchronous and the soak runs with `--require-sync`: a commit counts
+only once the standby has applied it. The soak's server crash becomes a FAILOVER:
 
 1. the replication link to the standby is cut for a random 0 to 1.5 s (commits in flight then wait on it);
 2. the primary is killed (`pg_ctl -m immediate`) and the standby is promoted, so it is the primary now;
@@ -15,6 +15,10 @@ The soak's server crash becomes a FAILOVER:
 The workers never learn which server is the primary: they connect through two fixed front ports, with a two-host address
 and `target_session_attrs=read-write`, so they reach whichever one accepts writes. Each front port is a small relay that is
 pointed at the server behind it after every rebuild.
+
+`--asynchronous` is the negative control. The standby is asynchronous, the soak runs without `--require-sync`, and every
+failover cuts the link for 1.5 s first, so commits a worker was told succeeded are missing on the promoted standby. The soak
+MUST report them lost (`DURABLE broken`). A run of it that finds nothing means the checks cannot see this failure.
 
 What it is NOT: separate machines, or a failover manager. The servers share one kernel, clock and disk, and the script
 decides when to fail over; a real deployment needs fencing so that an old primary can never accept writes again. The report
@@ -30,7 +34,7 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import psycopg
 
@@ -43,6 +47,8 @@ from pg_cluster import Cluster, make_standby, promote  # type: ignore[import-not
 SYNC_SETUP = ("same machine, a primary and a SYNCHRONOUS standby that change places at every server crash (link cut 0 to "
               "1.5 s, primary killed, standby promoted, old primary rebuilt as the new standby); NOT separate hosts, no "
               "fencing or failover manager")
+ASYNC_SETUP = ("NEGATIVE CONTROL: same machine, a primary and an ASYNCHRONOUS standby that change places at every server "
+               "crash, the link cut 1.5 s before each; acknowledged commits are expected to be lost")
 
 
 class Relay:
@@ -122,11 +128,12 @@ class Relay:
 class FailoverPair(soak.RemoteDatabase):
     """A primary and a standby behind two front relays. `kill` fails over; `start` rebuilds the old primary as the standby."""
 
-    def __init__(self, seed: int = 1) -> None:
-        self.synchronous = True
+    def __init__(self, synchronous: bool = True, seed: int = 1) -> None:
+        self.synchronous = synchronous
         self.rnd = random.Random(f"failover:{seed}")
-        config = ["wal_retrieve_retry_interval = '1s'",
-                  "synchronous_standby_names = 'standby1'"]  # copied to every standby made from it
+        config = ["wal_retrieve_retry_interval = '1s'"]
+        if synchronous:
+            config.append("synchronous_standby_names = 'standby1'")  # copied to every standby made from it
         primary = Cluster(config=config, hba_replication=True).start()
         primary.wait_ready()
         self.link = Relay(primary.port)  # the standby's replication stream comes through here
@@ -140,11 +147,11 @@ class FailoverPair(soak.RemoteDatabase):
         self.failovers = 0
         dsn = ("host=127.0.0.1,127.0.0.1 port={},{} user=postgres dbname=postgres target_session_attrs=read-write"
                .format(self.fronts[0].port, self.fronts[1].port))
-        super().__init__(dsn, ["true"], ["true"], require_sync=True)
+        super().__init__(dsn, ["true"], ["true"], require_sync=synchronous)
         self._wait_streaming()
 
     def _wait_streaming(self, timeout: float = 60) -> None:
-        want = "sync"
+        want = "sync" if self.synchronous else "async"
         end = time.time() + timeout
         while time.time() < end:
             try:
@@ -161,7 +168,7 @@ class FailoverPair(soak.RemoteDatabase):
     def kill(self) -> None:
         """Fail over: cut the link, kill the primary, promote the standby, restore the link."""
         assert self.standby is not None, "a failover needs a standby"
-        cut = self.rnd.choice([0.0, self.rnd.uniform(0.0, 1.5)])
+        cut = 1.5 if not self.synchronous else self.rnd.choice([0.0, self.rnd.uniform(0.0, 1.5)])
         if cut:
             self.link.block.set()
             time.sleep(cut)
@@ -208,18 +215,34 @@ class FailoverPair(soak.RemoteDatabase):
                 c.cleanup()
 
 
-def run(seconds: float, workers: int, ids: int, seed: int, **kw: Any) -> Dict[str, Any]:
-    pair = FailoverPair(seed=seed)
+def _own_options(argv: List[str]) -> Tuple[List[str], bool]:
+    rest, synchronous = [], True
+    for a in argv:
+        if a == "--asynchronous":
+            synchronous = False
+        elif a == "--synchronous":
+            synchronous = True
+        else:
+            rest.append(a)
+    return rest, synchronous
+
+
+def run(seconds: float, workers: int, ids: int, seed: int, synchronous: bool = True, **kw: Any) -> Dict[str, Any]:
+    pair = FailoverPair(synchronous=synchronous, seed=seed)
     try:
         report = soak.run(seconds=seconds, workers=workers, ids=ids, seed=seed, verbose=False, remote=pair, **kw)
     finally:
         pair.cleanup()
-    report["setup"] = SYNC_SETUP
+    report["setup"] = SYNC_SETUP if synchronous else ASYNC_SETUP
     report["failovers"] = pair.failovers
+    if not synchronous:
+        # The negative control passes when the checks DID see the loss.
+        report["control_detected_loss"] = any(f.startswith("DURABLE broken") for f in report["findings"])
     return report
 
 
 def main(argv: List[str]) -> int:
+    argv, synchronous = _own_options(argv)
     import argparse
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--seconds", type=float, default=300.0)
@@ -229,12 +252,14 @@ def main(argv: List[str]) -> int:
     ap.add_argument("--max-extend", type=float, default=90.0)
     ap.add_argument("--out", default="")
     opts = ap.parse_args(argv)
-    report = run(opts.seconds, opts.workers, opts.ids, opts.seed, max_extend_s=opts.max_extend)
+    report = run(opts.seconds, opts.workers, opts.ids, opts.seed, synchronous, max_extend_s=opts.max_extend)
     text = json.dumps(report, indent=1, sort_keys=True)
     print(text)
     if opts.out:
         Path(opts.out).write_text(text + "\n")
-    return 0 if report.get("ok") else 1
+    if synchronous:
+        return 0 if report.get("ok") else 1
+    return 0 if report["control_detected_loss"] else 1
 
 
 if __name__ == "__main__":
