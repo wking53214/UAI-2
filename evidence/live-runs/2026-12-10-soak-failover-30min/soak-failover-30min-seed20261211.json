@@ -1,0 +1,48 @@
+{
+ "ambiguous": 74,
+ "ambiguous_committed": 17,
+ "ambiguous_rolled_back": 57,
+ "audit_entries": 24677,
+ "database": {
+  "front_ports": [
+   34379,
+   33121
+  ],
+  "net_faults": [],
+  "servers": 2,
+  "synchronous": true
+ },
+ "effects": 20845,
+ "extended_seconds": 1.7,
+ "failovers": 153,
+ "findings": [],
+ "ids": 40,
+ "kills": {
+  "server": 153,
+  "worker": 159
+ },
+ "ledger_committed": 20845,
+ "mid_commit": 0.0,
+ "min_cuts": 0,
+ "ok": true,
+ "ran_seconds": 1801.7,
+ "require_sync": true,
+ "seconds": 1800.0,
+ "seed": 20261211,
+ "setup": "same machine, a primary and a SYNCHRONOUS standby that change places at every server crash (link cut 0 to 1.5 s, primary killed, standby promoted, old primary rebuilt as the new standby); NOT separate hosts, no fencing or failover manager",
+ "tally": {
+  "abandoned": 2469,
+  "ambiguous": 74,
+  "commit-lease_lost": 1529,
+  "committed": 20830,
+  "db-error": 68,
+  "released": 2987,
+  "reserve-replayed": 141891,
+  "reserve-unavailable": 1012,
+  "reserved": 30146,
+  "unavailable-lease_lost": 2,
+  "unavailable-unavailable": 179
+ },
+ "told_committed": 20830,
+ "workers": 8
+}

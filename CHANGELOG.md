@@ -5,6 +5,9 @@ The wire format has its own version (`uai/1`) and does not change with the packa
 ## 0.1.0 (not yet tagged)
 
 Added
+- `interop/soak_failover.py`: the soak across repeated failovers to a synchronous standby, with an asynchronous
+  negative control the checks must catch; `soak.py --require-sync`. Evidence of a 30-minute run with 153 failovers
+  (`evidence/live-runs/2026-12-10-soak-failover-30min/`): zero findings.
 - Evidence of two soaks on GitHub-hosted runners (`evidence/live-runs/2026-12-10-soak-github-runner/`): one unbroken
   4.5-hour run and a 2-hour namespace run with added delay and loss; zero findings in both.
 - `.github/workflows/soak.yml`, started by hand only, and `interop/soak_netns.py --net-delay-ms/--net-loss-pct`.
