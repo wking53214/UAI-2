@@ -50,6 +50,11 @@ kills a database backend by its process id and so only works when the server run
 silently do nothing), and `--state-dir`, until resuming a run against a database the soak does not own is designed.
 `interop/soak_netns.py` runs this with PostgreSQL in its own network namespace on one machine.
 
+`--require-sync` (with `--dsn`) is for a database with a synchronous standby. Every worker opens the ledger with
+`require_sync_replication`, and runs its own commit (the effect and the spend in one transaction) at
+`synchronous_commit = remote_apply`, bounded by a cancel timer. A commit the standby did not confirm comes back from
+PostgreSQL as success with a warning; the worker counts it as ambiguous (`commit-unconfirmed`), never as told committed.
+
 CHECKPOINTS (for runs of hours or days, on a host that may restart)
 
     python interop/soak.py --seconds 86400 --state-dir /var/lib/uai-soak/run1 --checkpoint-every 600 --out report.json
@@ -200,9 +205,10 @@ class RemoteDatabase:
     the chaos loop can switch on and off. It has the parts of `Cluster` the soak uses."""
 
     def __init__(self, dsn: str, kill_cmd: List[str], start_cmd: List[str],
-                 net_faults: Optional[Dict[str, Dict[str, List[str]]]] = None) -> None:
+                 net_faults: Optional[Dict[str, Dict[str, List[str]]]] = None, require_sync: bool = False) -> None:
         self.dsn, self.kill_cmd, self.start_cmd = dsn, kill_cmd, start_cmd
         self.net_faults = dict(net_faults or {})
+        self.require_sync = require_sync
 
     @staticmethod
     def _call(cmd: List[str]) -> None:
@@ -238,7 +244,7 @@ class RemoteDatabase:
 
 
 def worker(dsn: str, table: str, audit: str, seed: int, ids: int, deadline: Any, outdir: str, wid: int,
-           mid_commit: float = 0.0) -> None:
+           mid_commit: float = 0.0, require_sync: bool = False) -> None:
     """One worker process. It is killed at random by the chaos loop and by itself, and it never finishes cleanly on purpose."""
     rnd = random.Random(seed)
     log = open(os.path.join(outdir, f"w{wid}-{seed}.log"), "a", buffering=1)
@@ -247,7 +253,8 @@ def worker(dsn: str, table: str, audit: str, seed: int, ids: int, deadline: Any,
     while time.time() < _until(deadline) and (parent is None or parent.is_alive()):
         try:
             if led is None:
-                led = PostgresLedger(dsn, table=table, connect_timeout_s=1, statement_timeout_ms=2_000)
+                led = PostgresLedger(dsn, table=table, connect_timeout_s=1, statement_timeout_ms=2_000,
+                                     require_sync_replication=require_sync)
             mid = f"m{int(time.time() // 3)}-{rnd.randrange(ids)}"  # a fresh pool every 3 s, so contention never runs dry
             try:
                 r = led.reserve(SENDER, mid, None, lease_ms=rnd.choice([250, 700, 1500]))
@@ -273,7 +280,11 @@ def worker(dsn: str, table: str, audit: str, seed: int, ids: int, deadline: Any,
             if 0.78 <= roll < 0.86:
                 time.sleep(2.0)  # stall past the longest lease (1.5 s), then try to commit late
             db = psycopg.connect(dsn, connect_timeout=1)
+            notices: List[str] = []
             try:
+                if require_sync:
+                    db.add_notice_handler(lambda n: notices.append(str(getattr(n, "message_primary", n))))
+                    db.execute("SET LOCAL synchronous_commit = 'remote_apply'")
                 db.execute("INSERT INTO " + table + "_effects (key, n) VALUES (%s, 1) "
                            "ON CONFLICT (key) DO UPDATE SET n = " + table + "_effects.n + 1", (mid,))
                 led.commit_in(db, r)
@@ -284,6 +295,10 @@ def worker(dsn: str, table: str, audit: str, seed: int, ids: int, deadline: Any,
                     # The delay is denser near zero (one draw, so seeded runs use the same random stream): on a runner where COMMIT takes well
                     # under a millisecond a uniform 0 to 2 ms timer almost always fires after the commit has returned.
                     cancel = _kill_backend_soon(db.info.backend_pid, 0.002 * rnd.random() ** 2)
+                if require_sync:  # a COMMIT waiting for the standby ignores statement_timeout, so it is bounded from outside
+                    watchdog = threading.Timer(3.0, db.cancel)
+                    watchdog.daemon = True
+                    watchdog.start()
                 try:
                     db.commit()
                     if cancel is not None:
@@ -292,6 +307,13 @@ def worker(dsn: str, table: str, audit: str, seed: int, ids: int, deadline: Any,
                     if cancel is not None:
                         _log(log, "mid-commit-cut", mid)
                     _log(log, "ambiguous", mid)  # the server went away during COMMIT: it may or may not have happened
+                    continue
+                finally:
+                    if require_sync:
+                        watchdog.cancel()
+                if any("synchronous replication" in n for n in notices):
+                    _log(log, "commit-unconfirmed", mid)  # committed on this node only: it may be lost in a failover
+                    _log(log, "ambiguous", mid)
                     continue
                 _log(log, "committed", mid)
             except Refused as exc:
@@ -324,7 +346,8 @@ def _segment(cluster: Any, table: str, audit: str, work: str, rnd: random.Random
     procs: Dict[int, mp.Process] = {}
 
     def spawn(slot: int) -> None:
-        p = mp.Process(target=worker, args=(cluster.dsn, table, audit, rnd.randrange(1 << 30), ids, deadline, work, slot, mid_commit))
+        p = mp.Process(target=worker, args=(cluster.dsn, table, audit, rnd.randrange(1 << 30), ids, deadline, work, slot, mid_commit,
+                                                   getattr(cluster, "require_sync", False)))
         p.start()
         procs[slot] = p
 
@@ -401,6 +424,8 @@ def run(seconds: float = 60.0, workers: int = 6, ids: int = 30, seed: int = 1, s
                               "min_cuts": min_cuts, "findings": []}
     if remote is not None:
         report["database"] = remote.where()
+        if remote.require_sync:
+            report["require_sync"] = True
     try:
         cluster.wait_ready()
         PostgresLedger(cluster.dsn, table=table)
@@ -618,6 +643,8 @@ def main(argv: List[str]) -> int:
     ap.add_argument("--db-start-cmd", default="", help="with --dsn: the command that starts it again")
     ap.add_argument("--min-net-faults", type=int, default=0,
                     help="with --net-faults: keep running past --seconds until this many network faults were injected")
+    ap.add_argument("--require-sync", action="store_true",
+                    help="with --dsn: the database has a synchronous standby; every commit must be confirmed by it")
     ap.add_argument("--net-faults", default="", help="with --dsn: a JSON file of network faults, each {\"on\": [...], \"off\": [...]}")
     opts = ap.parse_args(argv)
     if opts.resume and not opts.state_dir:
@@ -635,9 +662,10 @@ def main(argv: List[str]) -> int:
             if not (isinstance(pair, dict) and set(pair) == {"on", "off"}
                     and all(isinstance(c, list) and c and all(isinstance(a, str) for a in c) for c in pair.values())):
                 ap.error(f"--net-faults: {name!r} must be {{\"on\": [program, args...], \"off\": [program, args...]}}")
-        remote = RemoteDatabase(opts.dsn, shlex.split(opts.db_kill_cmd), shlex.split(opts.db_start_cmd), faults)
-    elif opts.db_kill_cmd or opts.db_start_cmd or opts.net_faults:
-        ap.error("--db-kill-cmd, --db-start-cmd and --net-faults need --dsn")
+        remote = RemoteDatabase(opts.dsn, shlex.split(opts.db_kill_cmd), shlex.split(opts.db_start_cmd), faults,
+                                require_sync=opts.require_sync)
+    elif opts.db_kill_cmd or opts.db_start_cmd or opts.net_faults or opts.require_sync:
+        ap.error("--db-kill-cmd, --db-start-cmd, --net-faults and --require-sync need --dsn")
     if opts.min_net_faults and not opts.net_faults:
         ap.error("--min-net-faults needs --net-faults")
     rep = run(opts.seconds, opts.workers, opts.ids, opts.seed, opts.server_kills, mid_commit=opts.mid_commit,
