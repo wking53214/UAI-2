@@ -353,13 +353,17 @@ def _segment(cluster: Any, table: str, audit: str, work: str, rnd: random.Random
                 spawn(slot)
         if time.time() >= next_chaos:
             next_chaos = time.time() + rnd.uniform(3, 8)
-            if rnd.random() < 0.5 and (server_kills < 0 or kills["server"] < server_kills):
+            # Past the planned length and still short of --min-net-faults: inject a fault now rather than leave it to
+            # chance, which (one event in five) could run out the extension cap first.
+            owed_fault = (min_net_faults > 0 and time.time() >= started + seconds
+                          and sum(v for k, v in kills.items() if k.startswith("net:")) < min_net_faults)
+            if not owed_fault and rnd.random() < 0.5 and (server_kills < 0 or kills["server"] < server_kills):
                 cluster.kill()
                 kills["server"] += 1
                 time.sleep(rnd.uniform(0.5, 2.0))
                 cluster.start()
                 cluster.wait_ready()
-            elif getattr(cluster, "net_faults", None) and rnd.random() < 0.4:
+            elif getattr(cluster, "net_faults", None) and (owed_fault or rnd.random() < 0.4):
                 name = rnd.choice(sorted(cluster.net_faults))
                 cluster.fault(name, True)
                 try:

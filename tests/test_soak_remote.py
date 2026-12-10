@@ -31,6 +31,26 @@ def _recorder(log: Path, line: str) -> list:
     return [sys.executable, "-c", f"open({str(log)!r}, 'a').write({line + chr(10)!r})"]
 
 
+def test_owed_network_faults_are_injected_in_the_extension_not_left_to_chance(tmp_path):
+    # Step 4.9: the planned length is 1 s, so every fault is owed. Left to chance (one event in five) three faults
+    # rarely fit in the 40 s cap; injected when owed, they always do.
+    cluster = Cluster().start()
+    try:
+        cluster.wait_ready()
+        faults_log = tmp_path / "faults.log"
+        remote = soak.RemoteDatabase(
+            cluster.dsn,
+            _as_owner(f"{cluster.bin}/pg_ctl -D {cluster.dir} -m immediate -w stop"),
+            _as_owner(f"{cluster.bin}/pg_ctl -D {cluster.dir} -l {cluster.dir}/log -w -t 30 start"),
+            {"cut": {"on": _recorder(faults_log, "on cut"), "off": _recorder(faults_log, "off cut")}})
+        report = soak.run(seconds=1, workers=2, ids=4, seed=11, verbose=False, remote=remote,
+                          min_net_faults=3, max_extend_s=40)
+    finally:
+        cluster.cleanup()
+    assert report["findings"] == [] and report["ok"] is True
+    assert report["kills"].get("net:cut", 0) >= 3, report["kills"]
+
+
 def test_a_soak_against_a_database_it_does_not_own_holds_every_invariant_through_crashes_and_network_faults(tmp_path):
     cluster = Cluster().start()
     try:
