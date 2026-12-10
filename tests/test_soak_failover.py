@@ -113,3 +113,16 @@ def test_require_sync_without_a_database_elsewhere_is_refused(capsys):
     with pytest.raises(SystemExit) as exc:
         soak.main(["--seconds", "1", "--require-sync"])
     assert exc.value.code == 2 and "--require-sync need --dsn" in capsys.readouterr().err
+
+
+def test_failovers_under_load_lose_nothing_anyone_was_told():
+    # Step 5.2. A primary and a synchronous standby change places at every server crash; seed 3 fails over three times in
+    # 40 s here (the chaos loop's choices come from the seed). The negative control is in the Step 5.3 test.
+    sys.path.insert(0, str(ROOT / "interop"))
+    import soak_failover  # type: ignore[import-not-found]
+    report = soak_failover.run(40, 6, 20, 3)
+    assert report["findings"] == [] and report["ok"] is True
+    assert report["failovers"] >= 2 and report["kills"]["server"] == report["failovers"]
+    assert report["require_sync"] is True and report["told_committed"] > 0
+    assert report["effects"] == report["ledger_committed"]
+    assert "NOT separate hosts" in report["setup"]
