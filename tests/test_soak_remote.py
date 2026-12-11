@@ -112,9 +112,10 @@ def test_the_remote_settings_are_refused_without_dsn_and_a_malformed_fault_file_
 
 
 def test_a_short_run_that_has_not_crashed_the_server_is_owed_a_crash_not_left_to_chance():
-    # Step 6.5. Seed 10's first chaos event is a worker kill, and a 5 s run has room for only that one event, so before
-    # this step the run ended without ever crashing the server and still reported success.
+    # Step 6.5. Seed 10's first chaos event is a worker kill, and a 5 s run has room for at most that one event (none on a
+    # machine slow to start the workers), so before this step the run ended without ever crashing the server and still
+    # reported success.
     report = soak.run(seconds=5, workers=6, ids=6, seed=10, verbose=False)
     assert report["findings"] == [] and report["ok"] is True
-    assert report["kills"]["server"] >= 1 and report["kills"]["worker"] >= 1
+    assert report["kills"]["server"] >= 1
     assert report["extended_seconds"] > 0
