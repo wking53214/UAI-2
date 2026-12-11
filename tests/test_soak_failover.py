@@ -59,7 +59,7 @@ class _Partitioned(soak.RemoteDatabase):
 
 
 def test_a_commit_the_standby_did_not_confirm_is_never_counted_as_told(tmp_path):
-    # Step 5.1. The standby's link is cut for 3.5 s, then restored for 1 s, over and over. A worker's COMMIT caught by a
+    # Step 5.1. The standby's link is cut for 6 s, then restored for 1 s, over and over. A worker's COMMIT caught by a
     # cut waits past its 3 s bound, PostgreSQL answers success with a warning, and the worker must count it as
     # ambiguous, not as committed.
     primary = Cluster(config=FAST_RECONNECT, hba_replication=True).start()
@@ -78,7 +78,7 @@ def test_a_commit_the_standby_did_not_confirm_is_never_counted_as_told(tmp_path)
                 return
             while time.time() < end and not stop.is_set():
                 link.block.set()
-                stop.wait(min(3.5, max(0.0, end - time.time())))
+                stop.wait(min(6.0, max(0.0, end - time.time())))
                 _restore(primary, link)
                 stop.wait(1.0)
             link.block.clear()
