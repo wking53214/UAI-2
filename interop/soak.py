@@ -365,6 +365,8 @@ def _segment(cluster: Any, table: str, audit: str, work: str, rnd: random.Random
             elif (min_net_faults > 0 and sum(v for k, v in kills.items() if k.startswith("net:")) < min_net_faults
                     and time.time() < started + seconds + max_extend_s):
                 deadline.value = time.time() + 2.0  # the same for network faults: chance decides when one is injected
+            elif server_kills != 0 and kills["server"] == 0 and time.time() < started + seconds + max_extend_s:
+                deadline.value = time.time() + 2.0  # and for a run that has not crashed the server once
             else:
                 break
         time.sleep(0.25)
@@ -380,7 +382,10 @@ def _segment(cluster: Any, table: str, audit: str, work: str, rnd: random.Random
             # chance, which (one event in five) could run out the extension cap first.
             owed_fault = (min_net_faults > 0 and time.time() >= started + seconds
                           and sum(v for k, v in kills.items() if k.startswith("net:")) < min_net_faults)
-            if not owed_fault and rnd.random() < 0.5 and (server_kills < 0 or kills["server"] < server_kills):
+            # The same for a server crash: a short run can reach its planned length without one, and then it has not tested
+            # what it says it tested.
+            owed_crash = server_kills != 0 and kills["server"] == 0 and time.time() >= started + seconds
+            if not owed_fault and (owed_crash or (rnd.random() < 0.5 and (server_kills < 0 or kills["server"] < server_kills))):
                 cluster.kill()
                 kills["server"] += 1
                 time.sleep(rnd.uniform(0.5, 2.0))

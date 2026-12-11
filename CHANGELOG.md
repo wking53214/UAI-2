@@ -5,6 +5,11 @@ The wire format has its own version (`uai/1`) and does not change with the packa
 ## 0.1.0 (not yet tagged)
 
 Added
+- `interop/soak_patroni.py`: the soak across failovers Patroni performs (two servers, one etcd, strict synchronous
+  mode), including a zombie primary that must fence itself, with a negative control without synchronous mode the checks
+  must catch. CI installs Patroni and etcd. Evidence of a 30-minute run with 49 failovers
+  (`evidence/live-runs/2026-12-11-soak-patroni-30min/`): zero findings.
+- `soak.py`: a short run that reaches its planned length without a server crash is owed one.
 - `interop/soak_failover.py`: the soak across repeated failovers to a synchronous standby, with an asynchronous
   negative control the checks must catch; `soak.py --require-sync`. Evidence of a 30-minute run with 153 failovers
   (`evidence/live-runs/2026-12-10-soak-failover-30min/`): zero findings.

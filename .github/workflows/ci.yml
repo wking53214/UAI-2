@@ -31,6 +31,11 @@ jobs:
             sudo apt-get update && sudo apt-get install -y postgresql
           fi
           ls /usr/lib/postgresql/*/bin/pg_ctl
+      - name: Patroni and etcd (the failover-manager soak starts a real Patroni pair, it does not mock it)
+        run: |
+          sudo apt-get update && sudo apt-get install -y patroni etcd-server python3-psycopg2 python3-etcd
+          sudo systemctl stop etcd patroni 2>/dev/null || true
+          patroni --version && etcd --version | head -1
       - name: Node for the second UAI-1 implementation (the suite runs it and fails without it)
         run: node --version
       - name: Tests

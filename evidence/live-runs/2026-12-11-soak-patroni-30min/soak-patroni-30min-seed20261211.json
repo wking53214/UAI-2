@@ -1,0 +1,54 @@
+{
+ "ambiguous": 52,
+ "ambiguous_committed": 5,
+ "ambiguous_rolled_back": 47,
+ "audit_entries": 7490,
+ "both_writable_episodes": 0,
+ "both_writable_seconds": 0.0,
+ "database": {
+  "manager": "patroni",
+  "net_faults": [],
+  "ports": [
+   55451,
+   39719
+  ],
+  "servers": 2,
+  "synchronous": true
+ },
+ "effects": 6352,
+ "extended_seconds": 30.3,
+ "failovers": {
+  "crash": 21,
+  "zombie": 28
+ },
+ "findings": [],
+ "ids": 40,
+ "kills": {
+  "server": 49,
+  "worker": 44
+ },
+ "ledger_committed": 6352,
+ "mid_commit": 0.0,
+ "min_cuts": 0,
+ "ok": true,
+ "ran_seconds": 1830.3,
+ "require_sync": true,
+ "seconds": 1800.0,
+ "seed": 20261211,
+ "setup": "same machine, two PostgreSQL servers run by Patroni (one etcd) in STRICT SYNCHRONOUS mode; every server crash is a failover Patroni performs: the primary's node killed, or the primary cut off from etcd and the standby while still reachable by the workers (a zombie, which must fence itself); NOT separate hosts, NOT a real network partition, one etcd node, no watchdog",
+ "tally": {
+  "abandoned": 710,
+  "ambiguous": 52,
+  "commit-lease_lost": 379,
+  "commit-unconfirmed": 10,
+  "committed": 6347,
+  "db-error": 56,
+  "released": 969,
+  "reserve-replayed": 49902,
+  "reserve-unavailable": 14357,
+  "reserved": 9172,
+  "unavailable-unavailable": 9621
+ },
+ "told_committed": 6347,
+ "workers": 8
+}
