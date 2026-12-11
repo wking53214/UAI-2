@@ -472,7 +472,7 @@ These are the commands CI runs ([.github/workflows/ci.yml](.github/workflows/ci.
 
 ### H2. What was observed on 2026-11-18
 
-The 1660 figure below is the last full-run result. On 2026-12-09, `python -m pytest --collect-only -q` at `8fbc71a` collects 1863 tests; the full run was not repeated at that commit.
+The 1660 figure below is the last full local run recorded here. On 2026-12-09, `python -m pytest --collect-only -q` at `8fbc71a` collects 1863 tests; the full run was not repeated at that commit. CI run #320 on `c68a8f0` (2026-12-10) reports 1877 passed, and 72 of 72 for both UAI-1 conformance runs, on each of Python 3.10 to 3.13 (read from its job logs).
 
 | Command | Observed |
 |---|---|
