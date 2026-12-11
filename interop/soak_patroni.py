@@ -4,7 +4,8 @@
 
 It needs Patroni and etcd (Ubuntu: `apt-get install patroni etcd-server`) and PostgreSQL. It starts one etcd and two Patroni
 nodes on this machine. Each node runs one PostgreSQL server; Patroni decides which is the primary, holding a leader lease in
-etcd, and runs the other as a streaming standby. Patroni runs in strict synchronous mode and the soak runs with `--require-sync`: a commit counts only once the standby has applied it, and with no standby at all
+etcd, and runs the other as a streaming standby. With `--synchronous` (the default) Patroni runs in strict synchronous mode
+and the soak runs with `--require-sync`: a commit counts only once the standby has applied it, and with no standby at all
 commits wait instead of being confirmed by the primary alone.
 
 The workers reach the servers directly, with a two-host address and `target_session_attrs=read-write`, so they use whichever
@@ -20,7 +21,9 @@ one accepts writes. The soak's server crash becomes one of two failovers, chosen
 
 A sampler asks both servers every 0.1 s whether they accept writes and reports how long both did at once
 (`both_writable_seconds`). That overlap is not itself a failure: the soak's own checks decide whether anything a worker was
-told committed was lost.
+told committed was lost. `--asynchronous` is the negative control: Patroni without synchronous mode, and every failover a
+zombie. Commits the zombie confirms before it demotes itself never reach the new primary, and the soak MUST report them
+lost (`DURABLE broken`); the run exits 0 only if it did.
 
 What it is NOT: separate machines, a real network partition (the cuts are local relays that drop traffic) or a three-node
 etcd. Patroni's watchdog (a last fence for a Patroni process that hangs) is off: this machine has none. The report says
@@ -57,6 +60,8 @@ SYNC_SETUP = ("same machine, two PostgreSQL servers run by Patroni (one etcd) in
               "is a failover Patroni performs: the primary's node killed, or the primary cut off from etcd and the standby "
               "while still reachable by the workers (a zombie, which must fence itself); NOT separate hosts, NOT a real "
               "network partition, one etcd node, no watchdog")
+ASYNC_SETUP = ("NEGATIVE CONTROL: the same Patroni pair WITHOUT synchronous mode, every failover a zombie; acknowledged "
+               "commits are expected to be lost")
 TTL, LOOP_WAIT, RETRY_TIMEOUT = 10, 2, 3
 
 
@@ -272,7 +277,7 @@ class PatroniPair(soak.RemoteDatabase):
     def kill(self) -> None:
         old = self.primary()
         other = next(n for n in self.nodes if n is not old)
-        kind = self.rnd.choice(list(self.kinds))
+        kind = "zombie" if not self.synchronous else self.rnd.choice(list(self.kinds))
         if kind == "crash":
             old.kill()
         else:
@@ -313,17 +318,19 @@ class PatroniPair(soak.RemoteDatabase):
         shutil.rmtree(self.root, ignore_errors=True)
 
 
-def run(seconds: float, workers: int, ids: int, seed: int,
+def run(seconds: float, workers: int, ids: int, seed: int, synchronous: bool = True,
         kinds: Tuple[str, ...] = ("crash", "zombie"), **kw: Any) -> Dict[str, Any]:
-    pair = PatroniPair(seed=seed, kinds=kinds)
+    pair = PatroniPair(synchronous=synchronous, seed=seed, kinds=kinds)
     try:
         report = soak.run(seconds=seconds, workers=workers, ids=ids, seed=seed, verbose=False, remote=pair, **kw)
     finally:
         pair.cleanup()
-    report["setup"] = SYNC_SETUP
+    report["setup"] = SYNC_SETUP if synchronous else ASYNC_SETUP
     report["failovers"] = dict(pair.failovers)
     report["both_writable_seconds"] = round(pair.both_writable, 2)
     report["both_writable_episodes"] = pair.both_writable_episodes
+    if not synchronous:
+        report["control_detected_loss"] = any(f.startswith("DURABLE broken") for f in report["findings"])
     return report
 
 
@@ -335,13 +342,16 @@ def main(argv: List[str]) -> int:
     ap.add_argument("--ids", type=int, default=40)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--max-extend", type=float, default=90.0)
+    ap.add_argument("--asynchronous", action="store_true", help="the negative control: no synchronous mode")
     ap.add_argument("--out", default="")
     opts = ap.parse_args(argv)
-    report = run(opts.seconds, opts.workers, opts.ids, opts.seed, max_extend_s=opts.max_extend)
+    report = run(opts.seconds, opts.workers, opts.ids, opts.seed, not opts.asynchronous, max_extend_s=opts.max_extend)
     text = json.dumps(report, indent=1, sort_keys=True)
     print(text)
     if opts.out:
         Path(opts.out).write_text(text + "\n")
+    if opts.asynchronous:
+        return 0 if report["control_detected_loss"] else 1
     return 0 if report.get("ok") else 1
 
 

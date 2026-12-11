@@ -41,3 +41,19 @@ def test_a_zombie_primary_fences_itself_and_nothing_anyone_was_told_is_lost():
     assert report["failovers"]["zombie"] >= 1 and report["failovers"]["crash"] == 0
     assert report["told_committed"] > 0
     assert report["both_writable_seconds"] >= 0  # recorded; the soak's checks decide whether anything was lost
+
+
+def test_without_synchronous_mode_the_soak_catches_what_a_zombie_primary_loses():
+    # Step 6.2, the negative control: Patroni WITHOUT synchronous mode, every failover a zombie. The zombie confirms commits
+    # before it notices it lost the lease and demotes itself; those never reach the new primary. The soak MUST report them
+    # lost, or its "nothing was lost" in the tests above would mean nothing. Whether a given failover loses anything depends
+    # on timing, so the control gets up to three runs; each must find nothing BUT that loss.
+    _needs_patroni()
+    for seed in (3, 4, 5):
+        report = soak_patroni.run(50, 6, 20, seed, synchronous=False)
+        assert report["failovers"]["zombie"] >= 1 and report["failovers"]["crash"] == 0
+        assert "NEGATIVE CONTROL" in report["setup"] and not report.get("require_sync")
+        assert all(f.startswith("DURABLE broken") for f in report["findings"]), report["findings"]
+        if report["control_detected_loss"]:
+            return
+    raise AssertionError("three asynchronous zombie runs and the soak never caught a lost commit")
