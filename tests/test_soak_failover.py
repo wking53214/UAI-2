@@ -116,13 +116,22 @@ def test_require_sync_without_a_database_elsewhere_is_refused(capsys):
 
 
 def test_failovers_under_load_lose_nothing_anyone_was_told():
-    # Step 5.2. A primary and a synchronous standby change places at every server crash; seed 3 fails over three times in
-    # 40 s here (the chaos loop's choices come from the seed). The negative control is in the Step 5.3 test.
+    # Step 5.2. A primary and a synchronous standby change places at every server crash. How many crashes land in 40 s is
+    # chance: the chaos loop flips a coin every 3 to 8 s, and its random stream is shared with the replacement of killed
+    # workers, so the seed does not fix the count (11 local runs of seed 3 gave 2 to 5, and CI has seen 1). Two failovers
+    # are needed to prove that a rebuilt standby can itself be promoted, so this soaks again, up to 3 times, until two
+    # were reached. Every soak must hold every invariant, the ones that miss the count too. The negative control is in
+    # the Step 5.3 test.
     sys.path.insert(0, str(ROOT / "interop"))
     import soak_failover  # type: ignore[import-not-found]
-    report = soak_failover.run(40, 6, 20, 3)
-    assert report["findings"] == [] and report["ok"] is True
-    assert report["failovers"] >= 2 and report["kills"]["server"] == report["failovers"]
+    for attempt in range(3):
+        report = soak_failover.run(40, 6, 20, 3 + attempt)
+        assert report["findings"] == [] and report["ok"] is True
+        assert report["kills"]["server"] == report["failovers"]
+        if report["failovers"] >= 2:
+            break
+    else:
+        raise AssertionError(f"fewer than 2 failovers in 3 soaks of 40 s: {report['failovers']} in the last")
     assert report["require_sync"] is True and report["told_committed"] > 0
     assert report["effects"] == report["ledger_committed"]
     assert "NOT separate hosts" in report["setup"]
