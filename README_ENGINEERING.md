@@ -412,7 +412,7 @@ The full boundary is [UAI_CNS_INTEGRATION_BOUNDARY.md](UAI_CNS_INTEGRATION_BOUND
 - **Bridge and adapter.** There is no adapter layer between UAI and CNS beyond those imports. `from_super_gate`
   refuses any decision that a `SuperGate` in the same process did not issue, and sends a pass that the roster does
   not confirm as a `terminal_breach`.
-- **Pin:** `cns @ git+https://github.com/wking53214/CNS.git@3c3321710eba7549bd13ee4c7e227399e4021722`, the commit of the released tag `v4.4.0`
+- **Pin:** `cns @ git+https://github.com/wking53214/CNS.git@37e336a9ce82f34c26e4e4d7d9ae9666596b5604`, the commit of the released tag `v4.5.1`
   (identical on 2026-12-04). Pinned by commit because a tag can be moved.
 - The Node implementation uses no CNS code.
 
@@ -588,7 +588,7 @@ An independent implementer is likely to hit these. They are listed so the result
 
 - **The digest's full definition is in another repository.** UAI-1.md section 1 has a short table. The complete
   rules for implementers are CNS's
-  [contracts/DIGEST.md](https://github.com/wking53214/CNS/blob/v4.4.0/contracts/DIGEST.md), which is not in the kit.
+  [contracts/DIGEST.md](https://github.com/wking53214/CNS/blob/v4.5.1/contracts/DIGEST.md), which is not in the kit.
   The section 1 table does not say that the rendering is encoded as UTF-8 before hashing; the vectors settle it.
 - **Two defects in one text.** The refusal code is fixed only when a text has one defect. For two, either
   `malformed` or `profile` conforms, and the two shipped implementations differ.
