@@ -1,6 +1,6 @@
 # Signing-key custody and compromise recovery
 
-**Status: DRAFT for the project owner, partly filled in on 2026-11-17 (see the DECIDED marks and the table at the end).** Part 1 is what the code does today, each point read from the source or backed by a
+**Status: DRAFT for the project owner, operating choices filled in on 2026-11-17 and 2026-12-29 (see the DECIDED marks; what is still open is in the table at the end).** Part 1 is what the code does today, each point read from the source or backed by a
 named test. Part 2 is a procedure built on Part 1. Every line marked **DECIDE** is an operating choice this repository
 cannot make for you; fill it in before relying on this page. Nothing here has been exercised as a drill.
 
@@ -136,7 +136,7 @@ the only power to revoke it leaves no recovery path when it is stolen. **INFERRE
    compromised key as the recovery step (see Part 1, "Why rotation alone is not compromise recovery").
 6. **Review.** Each receiver's audit record (`GrantTable` audit chain) shows every decision it permitted under the old key.
    Find those after the effective time and decide whether to reverse them. Reviewer **DECIDED 2026-11-17 (project owner)**: a second person, independent of the one who
-   ordered the revocation. Their name is kept in the owner's private list. Still **DECIDE** how (what they read, and who decides to reverse).
+   ordered the revocation. Their name is kept in the owner's private list. **DECIDED 2026-12-29 (project owner)**: the reviewer reads each receiver's audit record and advises; the project owner decides what to reverse.
 
 ### 2.5 Loss of the key (no theft)
 
@@ -159,7 +159,6 @@ long until every test receiver refuses it, and write down what you find. Date **
 
 | Item | Who |
 |---|---|
-| Every DECIDE above filled in (open now: how the independent reviewer reviews) | project owner |
 | The private list written: backup person, receiver operators with their phone numbers and addresses, where the first safe is, independent reviewer. This page cannot show that it exists | project owner |
 | A drill of 2.4, with timings and results recorded here | operator |
 | A real hardware token that signs Ed25519 through `Signer.external`, with a test or recorded run | operator |
