@@ -117,8 +117,8 @@ the only power to revoke it leaves no recovery path when it is stolen. **INFERRE
 2. Have each receiver **pin the successor** before the old key stops signing.
 3. Sign `rotate(old_signer, successor, reason="scheduled rotation")` and deliver it. Receivers that set `follow_rotation`
    follow it from the pinned predecessor.
-4. Stop signing with the old key. Have each receiver unpin it. Rotation interval **DECIDED 2026-11-17 (project owner)**: every 12 months. Still **DECIDE**
-   who checks that each receiver finished.
+4. Stop signing with the old key. Have each receiver unpin it. Rotation interval **DECIDED 2026-11-17 (project owner)**: every 12 months. **DECIDED 2026-12-29 (project owner)**: the
+   backup person collects a confirmation from each receiver operator that the old key is unpinned.
 
 ### 2.4 Suspected compromise (the order matters)
 
@@ -159,7 +159,7 @@ long until every test receiver refuses it, and write down what you find. Date **
 
 | Item | Who |
 |---|---|
-| Every DECIDE above filled in (open now: how the independent reviewer reviews, who checks a rotation finished) | project owner |
+| Every DECIDE above filled in (open now: how the independent reviewer reviews) | project owner |
 | The private list written: backup person, receiver operators with their phone numbers and addresses, where the first safe is, independent reviewer. This page cannot show that it exists | project owner |
 | A drill of 2.4, with timings and results recorded here | operator |
 | A real hardware token that signs Ed25519 through `Signer.external`, with a test or recorded run | operator |
