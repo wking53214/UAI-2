@@ -147,7 +147,7 @@ itself, which is why the revocation authority must be separate.
 
 **OPEN, and the most dangerous gap.** A receiver lists its authorities itself, so recovery is a receiver-side change: each
 receiver adds a new authority. A second authority key, kept in a place separate from the first, is **DECIDED 2026-11-17 (project owner)**, and it is
-kept in the backup person's safe. Still **DECIDE** how you would reach every receiver quickly.
+kept in the backup person's safe. **DECIDED 2026-12-29 (project owner)**: the owner calls each receiver operator, then emails them the written steps. Phone numbers and addresses are kept in the owner's private list.
 
 ### 2.7 Drill
 
@@ -159,8 +159,8 @@ long until every test receiver refuses it, and write down what you find. Date **
 
 | Item | Who |
 |---|---|
-| Every DECIDE above filled in (open now: how the independent reviewer reviews, how to reach every receiver quickly if the authority key is lost, who checks a rotation finished) | project owner |
-| The private list written: backup person, receiver operators and their addresses, where the first safe is, independent reviewer. This page cannot show that it exists | project owner |
+| Every DECIDE above filled in (open now: how the independent reviewer reviews, who checks a rotation finished) | project owner |
+| The private list written: backup person, receiver operators with their phone numbers and addresses, where the first safe is, independent reviewer. This page cannot show that it exists | project owner |
 | A drill of 2.4, with timings and results recorded here | operator |
 | A real hardware token that signs Ed25519 through `Signer.external`, with a test or recorded run | operator |
 | A channel to deliver revocations | operator; a published revocation list is a protocol change and is out of scope for this page |
