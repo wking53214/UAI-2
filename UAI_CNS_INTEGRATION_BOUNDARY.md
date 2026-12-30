@@ -46,15 +46,15 @@ The complete list of CNS symbols imported anywhere in this repository:
 
 A test holds the boundary in place: `cns_interop/tests/test_uai_vectors.py::test_cns_interop_imports_only_cns_cns_composition_itself_and_the_standard_library`.
 
-Version: `pyproject.toml` requires `cns @ git+https://github.com/wking53214/CNS.git@37e336a9ce82f34c26e4e4d7d9ae9666596b5604`, the commit of the released
-tag `v4.5.1`, pinned by commit since 2026-12-04 because a tag can be moved. The tag resolved to that commit
-(read from CNS's `contracts/cns-releases.json` on 2026-12-02, and compared identical on 2026-12-04; it was `eabe6c72d71557b6327b80b42b0afab572acce80` for the v4.0.0 pin checked on 2026-11-18). CNS itself has no runtime dependency.
+Version: `pyproject.toml` requires `cns @ git+https://github.com/wking53214/CNS.git@728eda653956865dd3032104d355780191fae8de`, the commit of the released
+tag `v5.0.0`, pinned by commit since 2026-12-04 because a tag can be moved. The tag resolved to that commit
+(read with `git ls-remote` on 2026-12-30; it was `eabe6c72d71557b6327b80b42b0afab572acce80` for the v4.0.0 pin checked on 2026-11-18). CNS itself has no runtime dependency.
 
 Where to read the CNS side (three files are enough):
 
-- the fingerprint rule for implementers: <https://github.com/wking53214/CNS/blob/v4.5.1/contracts/DIGEST.md>
-- the code: <https://github.com/wking53214/CNS/blob/v4.5.1/cns/gate.py>
-- the roster: <https://github.com/wking53214/CNS/blob/v4.5.1/cns_composition/super_gate.py>
+- the fingerprint rule for implementers: <https://github.com/wking53214/CNS/blob/v5.0.0/contracts/DIGEST.md>
+- the code: <https://github.com/wking53214/CNS/blob/v5.0.0/cns/gate.py>
+- the roster: <https://github.com/wking53214/CNS/blob/v5.0.0/cns_composition/super_gate.py>
 
 The answer key for the fingerprint, `contracts/digest-vectors.json`, is copied into this repository. The copy is
 byte-identical to the file at CNS `v4.0.0` (compared on 2026-11-18).
