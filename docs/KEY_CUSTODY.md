@@ -111,6 +111,15 @@ the only power to revoke it leaves no recovery path when it is stolen. **INFERRE
    manager), which cannot hold a key that never leaves the token. The software enforces none of this.
 4. Record the public identity (`uai:ed25519:...`) and its creation date in a register: **DECIDED 2026-11-17 (project owner)**: a file in this repository (public identities are not secret, and the history shows when each changed).
 
+**Token candidates, from maker documentation searched 2026-12-29. None has been tried with this code.** What is signed is small (74 bytes
+for a message), so per-message size limits do not bind. The function passed to `Signer.external` that talks to a token is not written.
+
+| Device | Ed25519 | Source |
+|---|---|---|
+| YubiKey 5, firmware 5.7.4 or later (PIV) | listed | [YubiKey technical manual](https://docs.yubico.com/hardware/yubikey/yk-tech-manual/yk5-apps-piv.html) |
+| YubiHSM 2 (the FIPS variant was not checked) | listed, 2019-byte message limit | [algorithms](https://docs.yubico.com/hardware/yubihsm-2/hsm-2-user-guide/hsm2-algorithms.html), [known issues](https://developers.yubico.com/YubiHSM2/Releases/Known_issues.html) |
+| Nitrokey HSM 2 | reported absent (vendor forum, 2020) | [support thread](https://support.nitrokey.com/t/nitrokey-hsm2-support-for-ed25519/2484) |
+
 ### 2.3 Planned rotation (no compromise)
 
 1. Generate the successor. Publish its identity to every receiver out of band.
