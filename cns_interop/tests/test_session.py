@@ -264,11 +264,17 @@ class DocGate:
                           subject=candidate["identity"], subject_digest=subject_digest({"c": candidate}))
 
 
+def binds(c):
+    """What both stand-in gates bind a PASS to."""
+    return c["identity"], subject_digest({"c": c})
+
+
 def roster_judge(cap, disclosed, subject):
     reads = {"Governance_Gateway:income": lambda c: Judged(c["identity"], c["digest"]),
              "DIT:doctype": lambda c: Judged(c["identity"], c["digest"])}
     gate = SuperGate([("Governance_Gateway", IncomeGate()), ("DIT", DocGate())],
-                     required=("Governance_Gateway:income", "DIT:doctype", "CNS:same_subject"), same_subject=reads)
+                     required=("Governance_Gateway:income", "DIT:doctype", "CNS:same_subject"), same_subject=reads,
+                     binding_of=dict.fromkeys(reads, binds), strict_binding=True)
     cand = {"identity": subject["identity"], "digest": subject["digest"], "income": disclosed["monthly_income_cents"]}
     decision = gate.decide({"Governance_Gateway:income": cand, "DIT:doctype": cand})
     return decision, {"threshold-check": {"roster_root": decision.root}}
