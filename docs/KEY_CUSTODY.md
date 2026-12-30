@@ -1,6 +1,6 @@
 # Signing-key custody and compromise recovery
 
-**Status: DRAFT for the project owner, partly filled in on 2026-11-17 (see the DECIDED marks and the table at the end).** Part 1 is what the code does today, each point read from the source or backed by a
+**Status: DRAFT for the project owner, operating choices filled in on 2026-11-17 and 2026-12-29 (see the DECIDED marks; what is still open is in the table at the end).** Part 1 is what the code does today, each point read from the source or backed by a
 named test. Part 2 is a procedure built on Part 1. Every line marked **DECIDE** is an operating choice this repository
 cannot make for you; fill it in before relying on this page. Nothing here has been exercised as a drill.
 
@@ -90,9 +90,9 @@ So the owner cannot repair a stolen key by acting as itself; recovery needs the 
 | Role | Who | DECIDE |
 |---|---|---|
 | Key owner (may sign with the decider key) | The project owner, William N. King, and no one else | **DECIDED 2026-11-17 (project owner)**: one accountable person |
-| Revocation authority (may revoke on behalf of the identity) | A separate key from the decider key, kept offline on a hardware token in a safe | **DECIDED 2026-11-17 (project owner)**. Opened in an emergency by the owner or the backup person. Still **DECIDE** where the safe is |
-| Backup person (may order a revocation and open the safe) | | **DECIDED 2026-11-17 (project owner)**: one backup person. Still **DECIDE** who |
-| Receiver operators (hold the pin list and the revocation store) | | **DECIDE** name each operator; section 2.4 emails them |
+| Revocation authority (may revoke on behalf of the identity) | A separate key from the decider key, kept offline on a hardware token in a safe | **DECIDED 2026-11-17 (project owner)**. Opened in an emergency by the owner or the backup person. The safe's location is kept in the owner's private list, not in this public file |
+| Backup person (may order a revocation and open the safe) | | **DECIDED 2026-11-17 (project owner)**: one backup person. **DECIDED 2026-12-29 (project owner)**: this public file gives job titles only; the name is kept in the owner's private list |
+| Receiver operators (hold the pin list and the revocation store) | | **DECIDED 2026-12-29 (project owner)**: names and addresses are kept in the owner's private list, not here; section 2.4 emails them |
 
 Keep the revocation authority's key apart from every key it can revoke. A single key that signs decisions and also holds
 the only power to revoke it leaves no recovery path when it is stolen. **INFERRED** from the rules in Part 1.
@@ -111,14 +111,23 @@ the only power to revoke it leaves no recovery path when it is stolen. **INFERRE
    manager), which cannot hold a key that never leaves the token. The software enforces none of this.
 4. Record the public identity (`uai:ed25519:...`) and its creation date in a register: **DECIDED 2026-11-17 (project owner)**: a file in this repository (public identities are not secret, and the history shows when each changed).
 
+**Token candidates, from maker documentation searched 2026-12-29. None has been tried with this code.** What is signed is small (74 bytes
+for a message), so per-message size limits do not bind. The function passed to `Signer.external` that talks to a token is not written.
+
+| Device | Ed25519 | Source |
+|---|---|---|
+| YubiKey 5, firmware 5.7.4 or later (PIV) | listed | [YubiKey technical manual](https://docs.yubico.com/hardware/yubikey/yk-tech-manual/yk5-apps-piv.html) |
+| YubiHSM 2 (the FIPS variant was not checked) | listed, 2019-byte message limit | [algorithms](https://docs.yubico.com/hardware/yubihsm-2/hsm-2-user-guide/hsm2-algorithms.html), [known issues](https://developers.yubico.com/YubiHSM2/Releases/Known_issues.html) |
+| Nitrokey HSM 2 | reported absent (vendor forum, 2020) | [support thread](https://support.nitrokey.com/t/nitrokey-hsm2-support-for-ed25519/2484) |
+
 ### 2.3 Planned rotation (no compromise)
 
 1. Generate the successor. Publish its identity to every receiver out of band.
 2. Have each receiver **pin the successor** before the old key stops signing.
 3. Sign `rotate(old_signer, successor, reason="scheduled rotation")` and deliver it. Receivers that set `follow_rotation`
    follow it from the pinned predecessor.
-4. Stop signing with the old key. Have each receiver unpin it. Rotation interval **DECIDED 2026-11-17 (project owner)**: every 12 months. Still **DECIDE**
-   who checks that each receiver finished.
+4. Stop signing with the old key. Have each receiver unpin it. Rotation interval **DECIDED 2026-11-17 (project owner)**: every 12 months. **DECIDED 2026-12-29 (project owner)**: the
+   backup person collects a confirmation from each receiver operator that the old key is unpinned.
 
 ### 2.4 Suspected compromise (the order matters)
 
@@ -136,7 +145,7 @@ the only power to revoke it leaves no recovery path when it is stolen. **INFERRE
    compromised key as the recovery step (see Part 1, "Why rotation alone is not compromise recovery").
 6. **Review.** Each receiver's audit record (`GrantTable` audit chain) shows every decision it permitted under the old key.
    Find those after the effective time and decide whether to reverse them. Reviewer **DECIDED 2026-11-17 (project owner)**: a second person, independent of the one who
-   ordered the revocation. Still **DECIDE** who, and how (what they read, and who decides to reverse).
+   ordered the revocation. Their name is kept in the owner's private list. **DECIDED 2026-12-29 (project owner)**: the reviewer reads each receiver's audit record and advises; the project owner decides what to reverse.
 
 ### 2.5 Loss of the key (no theft)
 
@@ -147,7 +156,7 @@ itself, which is why the revocation authority must be separate.
 
 **OPEN, and the most dangerous gap.** A receiver lists its authorities itself, so recovery is a receiver-side change: each
 receiver adds a new authority. A second authority key, kept in a place separate from the first, is **DECIDED 2026-11-17 (project owner)**, and it is
-kept in the backup person's safe. Still **DECIDE** how you would reach every receiver quickly.
+kept in the backup person's safe. **DECIDED 2026-12-29 (project owner)**: the owner calls each receiver operator, then emails them the written steps. Phone numbers and addresses are kept in the owner's private list.
 
 ### 2.7 Drill
 
@@ -159,7 +168,7 @@ long until every test receiver refuses it, and write down what you find. Date **
 
 | Item | Who |
 |---|---|
-| Every DECIDE above filled in (open now: who the backup person is, who the receiver operators are, where the first safe is, who the independent reviewer is and how they review, how to reach every receiver quickly if the authority key is lost, who checks a rotation finished) | project owner |
+| The private list written: backup person, receiver operators with their phone numbers and addresses, where the first safe is, independent reviewer. This page cannot show that it exists | project owner |
 | A drill of 2.4, with timings and results recorded here | operator |
 | A real hardware token that signs Ed25519 through `Signer.external`, with a test or recorded run | operator |
 | A channel to deliver revocations | operator; a published revocation list is a protocol change and is out of scope for this page |
