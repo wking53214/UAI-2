@@ -90,9 +90,9 @@ So the owner cannot repair a stolen key by acting as itself; recovery needs the 
 | Role | Who | DECIDE |
 |---|---|---|
 | Key owner (may sign with the decider key) | The project owner, William N. King, and no one else | **DECIDED 2026-11-17 (project owner)**: one accountable person |
-| Revocation authority (may revoke on behalf of the identity) | A separate key from the decider key, kept offline on a hardware token in a safe | **DECIDED 2026-11-17 (project owner)**. Opened in an emergency by the owner or the backup person. Still **DECIDE** where the safe is |
-| Backup person (may order a revocation and open the safe) | | **DECIDED 2026-11-17 (project owner)**: one backup person. Still **DECIDE** who |
-| Receiver operators (hold the pin list and the revocation store) | | **DECIDE** name each operator; section 2.4 emails them |
+| Revocation authority (may revoke on behalf of the identity) | A separate key from the decider key, kept offline on a hardware token in a safe | **DECIDED 2026-11-17 (project owner)**. Opened in an emergency by the owner or the backup person. The safe's location is kept in the owner's private list, not in this public file |
+| Backup person (may order a revocation and open the safe) | | **DECIDED 2026-11-17 (project owner)**: one backup person. **DECIDED 2026-12-29 (project owner)**: this public file gives job titles only; the name is kept in the owner's private list |
+| Receiver operators (hold the pin list and the revocation store) | | **DECIDED 2026-12-29 (project owner)**: names and addresses are kept in the owner's private list, not here; section 2.4 emails them |
 
 Keep the revocation authority's key apart from every key it can revoke. A single key that signs decisions and also holds
 the only power to revoke it leaves no recovery path when it is stolen. **INFERRED** from the rules in Part 1.
@@ -136,7 +136,7 @@ the only power to revoke it leaves no recovery path when it is stolen. **INFERRE
    compromised key as the recovery step (see Part 1, "Why rotation alone is not compromise recovery").
 6. **Review.** Each receiver's audit record (`GrantTable` audit chain) shows every decision it permitted under the old key.
    Find those after the effective time and decide whether to reverse them. Reviewer **DECIDED 2026-11-17 (project owner)**: a second person, independent of the one who
-   ordered the revocation. Still **DECIDE** who, and how (what they read, and who decides to reverse).
+   ordered the revocation. Their name is kept in the owner's private list. Still **DECIDE** how (what they read, and who decides to reverse).
 
 ### 2.5 Loss of the key (no theft)
 
@@ -159,7 +159,8 @@ long until every test receiver refuses it, and write down what you find. Date **
 
 | Item | Who |
 |---|---|
-| Every DECIDE above filled in (open now: who the backup person is, who the receiver operators are, where the first safe is, who the independent reviewer is and how they review, how to reach every receiver quickly if the authority key is lost, who checks a rotation finished) | project owner |
+| Every DECIDE above filled in (open now: how the independent reviewer reviews, how to reach every receiver quickly if the authority key is lost, who checks a rotation finished) | project owner |
+| The private list written: backup person, receiver operators and their addresses, where the first safe is, independent reviewer. This page cannot show that it exists | project owner |
 | A drill of 2.4, with timings and results recorded here | operator |
 | A real hardware token that signs Ed25519 through `Signer.external`, with a test or recorded run | operator |
 | A channel to deliver revocations | operator; a published revocation list is a protocol change and is out of scope for this page |
