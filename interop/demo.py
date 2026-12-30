@@ -224,8 +224,10 @@ def roster(cap: Capability, disclosed: Dict[str, Any], subject: Dict[str, str]) 
     CNS test suite seats its fakes. No repository's real gate is imported or claimed."""
     seats = {"income": "Governance_Gateway:standin_income", "document": "DIT:standin_document"}
     read = {s: (lambda c: Judged(c["identity"], c["digest"])) for s in seats.values()}
+    binds = {s: (lambda c: (c["identity"], subject_digest({"candidate": c}))) for s in seats.values()}
     gate = SuperGate([("Governance_Gateway", IncomeGate()), ("DIT", DocumentGate())],
-                     required=(*seats.values(), "CNS:same_subject"), same_subject=read)
+                     required=(*seats.values(), "CNS:same_subject"), same_subject=read, binding_of=binds,
+                     strict_binding=True)
     cand = {"identity": subject["identity"], "digest": subject["digest"],
             "income": disclosed["monthly_income_cents"], "doc_type": disclosed["doc_type"]}
     decision = gate.decide({s: cand for s in seats.values()})

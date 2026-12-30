@@ -9,14 +9,14 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from test_session import IncomeGate, pair, run  # type: ignore[import-not-found]  # noqa: E402
+from test_session import IncomeGate, binds, pair, run  # type: ignore[import-not-found]  # noqa: E402
 
 from cns_composition.super_gate import SuperGate  # noqa: E402
 
 
 def partial_judge(cap, disclosed, subject):
     gate = SuperGate([("Governance_Gateway", IncomeGate())], required=("Governance_Gateway:income",),
-                     require_complete=False)
+                     require_complete=False, binding_of={"Governance_Gateway:income": binds}, strict_binding=True)
     cand = {"identity": subject["identity"], "digest": subject["digest"], "income": disclosed["monthly_income_cents"]}
     decision = gate.decide({"Governance_Gateway:income": cand})
     assert decision.outcome.value == "pass" and decision.partial and not decision.allowed

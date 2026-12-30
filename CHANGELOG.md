@@ -5,6 +5,8 @@ The wire format has its own version (`uai/1`) and does not change with the packa
 ## 0.1.0 (not yet tagged)
 
 Added
+- The stand-in CNS rosters in `interop/demo.py` and two test files say what each gate's pass must be about (strict
+  binding), so they run on CNS `v4.5.1` and on 5.0.0. No assertion changed. The package itself builds no roster.
 - `interop/soak_patroni.py`: the soak across failovers Patroni performs (two servers, one etcd, strict synchronous
   mode), including a zombie primary that must fence itself, with a negative control without synchronous mode the checks
   must catch. CI installs Patroni and etcd. Evidence of a 30-minute run with 49 failovers
